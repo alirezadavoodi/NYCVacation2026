@@ -480,7 +480,7 @@ const HUBS = [
   { name:"World Trade Center / Oculus", lat:40.7116, lng:-74.0110 },
   { name:"DUMBO (York St)", lat:40.7014, lng:-73.9869 }
 ];
-let origin = null, nearFilter = "any", skipVisited = true;
+let origin = null, nearFilter = "any", skipVisited = true, geoMsg = "";
 function allPlaces() {
   const m = new Map();
   const grp = k => FOODKINDS.includes(k) ? "food" : "sight";
@@ -615,7 +615,7 @@ function drawMap() {
   const nearPath = mode === "near" ? nearPlan().path : [];
   gNear.selectAll("path").data(mode === "near" && origin && nearPath.length ? [1] : []).join("path")
     .attr("class", "near-route").attr("d", () => d3.line()([origin, ...nearPath].map(p => proj([p.lng, p.lat]))));
-  const you = gNear.selectAll("g.you").data(mode === "near" && origin ? [origin] : []).join(enter => {
+  const you = gNear.selectAll("g.you").data(origin ? [origin] : []).join(enter => {
     const g = enter.append("g").attr("class", "you"); g.append("circle").attr("class", "ring").attr("r", 16); g.append("circle").attr("class", "core").attr("r", 7); g.append("title").text("You are here"); return g; });
   you.each(function(d){ const [x,y] = proj([d.lng, d.lat]); this.dataset.x = x; this.dataset.y = y; })
     .attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y})`; }).classed("pin-like", true);
@@ -755,13 +755,26 @@ function renderNear(head, list) {
   const chips = [["any","Anything"],["food","Food & drink"],["sight","Holiday sights"],["photo","Photo spots"]]
     .map(([v, t]) => `<button class="chip" data-nf="${v}" aria-pressed="${nearFilter === v}">${t}</button>`).join("");
   head.innerHTML = `<div class="eyebrow">Near me</div><h2>What's close to where you are?</h2>
-    <p>Tap the map where you are, or pick the closest station or place below. You'll get a short walking route through the nearest places you haven't checked off yet.</p>
+    <p>Use your current location, tap the map where you are, or pick the closest station or place below. You'll get a short walking route through the nearest places you haven't checked off yet.</p>
     <div class="nearctl">
+      <div><button class="btn" id="useLoc" type="button">Use my current location</button></div>
+      ${geoMsg ? `<div class="origin">${esc(geoMsg)}</div>` : ""}
       <select id="nearPick" aria-label="Starting point">${opts}</select>
       <div class="chips" role="group" aria-label="What to look for">${chips}</div>
       <label class="chk"><input type="checkbox" id="skipV" ${skipVisited ? "checked" : ""}> Skip places we've already visited</label>
       ${origin ? `<div class="origin">Starting from <b>${esc(origin.label)}</b>.</div>` : ""}
     </div>`;
+  head.querySelector("#useLoc").onclick = () => {
+    const fail = () => { geoMsg = "Your location isn't available on this copy of the page. Tap the map or pick a nearby place instead."; render(); };
+    if (!navigator.geolocation) { fail(); return; }
+    geoMsg = "Finding you…"; render();
+    try {
+      navigator.geolocation.getCurrentPosition(
+        pos => { geoMsg = ""; setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: "your current location" }); document.querySelector(".mapbox").scrollIntoView({ behavior: "smooth", block: "start" }); },
+        err => { if (err && err.code === 1) { geoMsg = "Location permission was declined. Tap the map or pick a nearby place instead."; render(); } else fail(); },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    } catch (e) { fail(); }
+  };
   head.querySelector("#nearPick").onchange = e => {
     const v = e.target.value; if (!v) return;
     if (v[0] === "h") { const h = HUBS[Number(v.slice(1))]; setOrigin({ lat: h.lat, lng: h.lng, label: h.name }); }
@@ -771,7 +784,7 @@ function renderNear(head, list) {
   head.querySelector("#skipV").onchange = e => { skipVisited = e.target.checked; render(); drawMap(); };
   list.style.setProperty("--c", "var(--accent)");
   if (!origin) {
-    list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">?</span><div class="card"><h3>Set where you are</h3><p>This page can't read your phone's GPS, so tap your spot on the map or choose it from the list above. The Google Maps links will still use your phone's real location for directions.</p></div></li>`;
+    list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">?</span><div class="card"><h3>Set where you are</h3><p>Tap "Use my current location", tap your spot on the map, or choose the closest place from the list above.</p></div></li>`;
     return;
   }
   const { nearby, path } = nearPlan();
