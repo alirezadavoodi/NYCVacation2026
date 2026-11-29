@@ -507,6 +507,15 @@ function addStop(x) {
   return writeEdit(id, { added: true, d: Number(x.day), t: pad(x.time), name: String(x.name).slice(0, 80), addr: String(x.address || "").slice(0, 120),
     lat: Number(x.lat), lng: Number(x.lng), k: x.kind, note: String(x.note || "").slice(0, 400), web: String(x.website || ""), at: new Date().toISOString() });
 }
+// The GitHub copy reads the group's plan changes, synced from the claude.ai version into plan-edits.json
+if (location.hostname.endsWith("github.io")) {
+  fetch("plan-edits.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(o => {
+    if (!o || typeof o.edits !== "object") return;
+    planEdits.clear();
+    for (const k in o.edits) if (/^[a-z0-9-]{1,80}$/.test(k)) planEdits.set(k, o.edits[k]);
+    editsChanged();
+  }).catch(() => {});
+}
 function removedBase(day) { return BASE_STOPS.filter(s => (planEdits.get(slug(s.name)) || {}).removed && s.d === day); }
 try { const o = JSON.parse(localStorage.getItem("nycvisited") || "{}"); for (const k in o) visited.set(k, o[k]); } catch (e) {}
 function saveLocal() { try { localStorage.setItem("nycvisited", JSON.stringify(Object.fromEntries(visited))); } catch (e) {} }
