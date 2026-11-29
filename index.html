@@ -64,6 +64,27 @@ h1 span { color: var(--accent); }
 .pin circle { stroke: var(--panel); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }
 .pin text { fill: #fff; font: 700 11px var(--display); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .pin.active circle { stroke: var(--ink); stroke-width: 3; }
+.pin.visited { opacity: .4; }
+.pin.dim circle.c { opacity: .55; }
+.you circle.ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .5; }
+.you circle.core { fill: var(--accent); stroke: var(--panel); stroke-width: 3; }
+.near-route { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.visit { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
+.visit input { width: 18px; height: 18px; accent-color: var(--d2); cursor: pointer; margin: 0; }
+.card.done h3 { text-decoration: line-through; text-decoration-color: var(--muted); text-decoration-thickness: 1.5px; }
+.card.done { opacity: .78; }
+.visit:has(input:checked) { color: var(--d2); }
+.progress { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.progress b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bar { width: 120px; height: 6px; border-radius: 6px; background: var(--chip); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--d2); width: 0; }
+.nearctl { display: grid; gap: 10px; margin-top: 12px; }
+.nearctl select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 14px var(--body); }
+.nearctl label.chk { font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+.origin { font-size: 13.5px; background: var(--chip); border-radius: 8px; padding: 8px 10px; }
+.links a.btn, .btn { display: inline-block; text-decoration: none; background: var(--ink); color: var(--bg) !important; border: 0; border-radius: 9px; padding: 9px 14px; font: 600 13.5px/1.2 var(--body); cursor: pointer; }
+.steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.steps small { color: var(--muted); }
 .pin .halo { fill: none; stroke-width: 2; opacity: 0; }
 .pin.active .halo { opacity: .5; }
 .mapctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -130,13 +151,17 @@ section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; m
       <h1>NYC Holiday Week <span>Dec 1–6, 2026</span></h1>
       <p class="sub">Six days of Christmas lights, timed shows, odd little cafes and casual eats, planned from a base in Tenafly, NJ. Tap a stop to find it on the map. Each stop links to the venue, photos, Instagram and the newest YouTube videos.</p>
     </div>
-    <div class="legend" id="legend"></div>
+    <div style="display:grid;gap:8px;justify-items:end">
+      <div class="progress" id="progress"></div>
+      <div class="legend" id="legend"></div>
+    </div>
   </header>
 
   <nav class="views" id="views" role="tablist" aria-label="Choose a view">
     <button role="tab" data-view="plan">Day-by-day plan</button>
     <button role="tab" data-view="food">Food &amp; drink</button>
     <button role="tab" data-view="photos">Walks &amp; photos</button>
+    <button role="tab" data-view="near">Near me</button>
   </nav>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Choose a day"></nav>
 
@@ -347,7 +372,7 @@ const WALKS = [
 ];
 
 const TENAFLY = { lat: 40.9254, lng: -73.9629 };
-const KIND = { event:"Holiday event", sight:"Sight", cafe:"Cafe", food:"Casual eats", bar:"Bar", rooftop:"Rooftop", show:"Show" };
+const KIND = { event:"Holiday event", sight:"Sight", cafe:"Cafe", food:"Casual eats", bar:"Bar", rooftop:"Rooftop", show:"Show", photo:"Photo spot" };
 const FOODKINDS = ["cafe","food","bar","rooftop"];
 const KINDCOLOR = { cafe:"--d3", food:"--d1", bar:"--d5", rooftop:"--d4" };
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -375,15 +400,66 @@ const legend = document.getElementById("legend");
 tabs.innerHTML = `<button class="tab" role="tab" data-day="0" id="tab-0"><span class="b" style="--c:var(--ink)">★</span>All days</button>` +
   DAYS.map(d => `<button class="tab" role="tab" data-day="${d.n}" id="tab-${d.n}"><span class="b" style="--c:${dayColor(d.n)}">${d.n}</span>${d.date}</button>`).join("");
 
+const slug = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- visited check-offs (shared through the page's database when available, else this device)
+const visited = new Map();
+let vdb = null, syncMsg = "";
+const ALLKEYS = new Set([...STOPS, ...EXTRAS, ...PHOTOS].map(x => slug(x.name)).concat(WALKS.map(w => "walk-" + slug(w.name))));
+try { const o = JSON.parse(localStorage.getItem("nycvisited") || "{}"); for (const k in o) visited.set(k, o[k]); } catch (e) {}
+function saveLocal() { try { localStorage.setItem("nycvisited", JSON.stringify(Object.fromEntries(visited))); } catch (e) {} }
+function syncNote(t) { syncMsg = t; renderProgress(); }
+function renderProgress() {
+  const n = [...visited.keys()].filter(k => ALLKEYS.has(k)).length;
+  const pct = Math.round(n / ALLKEYS.size * 100);
+  document.getElementById("progress").innerHTML = `<span><b>${n}</b> of ${ALLKEYS.size} visited</span><span class="bar"><i style="width:${pct}%"></i></span>${syncMsg ? `<span>${esc(syncMsg)}</span>` : ""}`;
+}
+function checkbox(key) {
+  return `<label class="visit"><input type="checkbox" data-visit="${key}" ${visited.has(key) ? "checked" : ""}> Visited</label>`;
+}
+function refreshChecks() {
+  document.querySelectorAll("input[data-visit]").forEach(i => {
+    i.checked = visited.has(i.dataset.visit);
+    const c = i.closest(".card, .walk"); c && c.classList.toggle("done", i.checked);
+  });
+  gPins.selectAll("g.pin").classed("visited", d => visited.has(slug(d.name)));
+  renderProgress();
+}
+async function toggleVisit(key, on) {
+  const body = { visited: true, at: new Date().toISOString() };
+  if (on) visited.set(key, body); else visited.delete(key);
+  refreshChecks();
+  if (!vdb) { saveLocal(); return; }
+  try { const ref = vdb.doc("visits/" + key); if (on) await ref.set(body); else await ref.delete(); }
+  catch (e) { syncNote("That check-off didn't save. You may need edit access to this page."); }
+}
+document.addEventListener("change", e => { const i = e.target.closest("input[data-visit]"); if (i) toggleVisit(i.dataset.visit, i.checked); });
+(async () => {
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
+  if (!db) { syncNote("Saved on this device"); return; }
+  vdb = db; syncNote("Loading check-offs…");
+  const timer = setTimeout(() => syncNote("Can't reach saved check-offs yet"), 10000);
+  db.collection("visits").onSnapshot(snap => {
+    if (!snap.metadata.fromCache) clearTimeout(timer);
+    visited.clear();
+    snap.docs.forEach(d => { if (d.exists) visited.set(d.id, d.data()); });
+    syncMsg = "Shared with your group"; refreshChecks();
+    if (mode === "near") { render(); drawMap(); }
+  }, () => { clearTimeout(timer); vdb = null; syncNote("Saved on this device"); });
+})();
+
 function renderLegend() {
   if (mode === "food") legend.innerHTML = FOODKINDS.map(k => `<span><i style="background:var(${KINDCOLOR[k]})"></i>${KIND[k]}</span>`).join("");
   else if (mode === "photo") legend.innerHTML = `<span><i style="background:var(--d6)"></i>Photo spot</span>`;
+  else if (mode === "near") legend.innerHTML = `<span><i style="background:var(--accent)"></i>You and your route</span><span><i style="background:var(--extra)"></i>Other places</span>`;
   else legend.innerHTML = DAYS.map(d => `<span><i style="background:${dayColor(d.n)}"></i>Day ${d.n}</span>`).join("") + `<span><i style="background:var(--extra)"></i>Extra</span>`;
 }
 
 // ---------- extras
 document.getElementById("extras").innerHTML = EXTRAS.map((s,i) => `
-  <div class="card" data-extra="${i}"><div class="meta"><span class="kind">${KIND[s.k]}</span></div>
+  <div class="card" data-extra="${i}"><div class="meta"><span class="kind">${KIND[s.k]}</span>${checkbox(slug(s.name))}</div>
   <h3>${s.name}</h3><div class="addr">${s.addr}</div><p>${s.note}</p>${links(s)}</div>`).join("");
 
 // ---------- the map's item list for the current view
@@ -392,7 +468,62 @@ function foodItems() {
   const b = EXTRAS.map((s,j) => ({...s, key:"e"+j, extra:true})).filter(s => FOODKINDS.includes(s.k));
   return a.concat(b).filter(s => foodFilter === "all" || s.k === foodFilter);
 }
+// ---------- near me
+const HUBS = [
+  { name:"Port Authority Bus Terminal", lat:40.7569, lng:-73.9903 },
+  { name:"GWB Bus Station", lat:40.8490, lng:-73.9393 },
+  { name:"Grand Central", lat:40.7527, lng:-73.9772 },
+  { name:"Times Square", lat:40.7580, lng:-73.9855 },
+  { name:"Penn Station / Herald Square", lat:40.7505, lng:-73.9910 },
+  { name:"Columbus Circle", lat:40.7681, lng:-73.9819 },
+  { name:"Union Square", lat:40.7359, lng:-73.9906 },
+  { name:"World Trade Center / Oculus", lat:40.7116, lng:-74.0110 },
+  { name:"DUMBO (York St)", lat:40.7014, lng:-73.9869 }
+];
+let origin = null, nearFilter = "any", skipVisited = true;
+function allPlaces() {
+  const m = new Map();
+  const grp = k => FOODKINDS.includes(k) ? "food" : "sight";
+  STOPS.forEach(s => m.set(slug(s.name), {...s, grp: grp(s.k)}));
+  EXTRAS.forEach(s => m.has(slug(s.name)) || m.set(slug(s.name), {...s, grp: grp(s.k)}));
+  PHOTOS.forEach(p => m.has(slug(p.name)) || m.set(slug(p.name), {...p, k:"photo", grp:"photo"}));
+  return [...m.entries()].map(([vk, p]) => ({...p, vk}));
+}
+function meters(a, b) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const walkMin = m => Math.max(1, Math.round(m * 1.3 / 80));
+const distTxt = m => { const mi = m / 1609; return mi < 0.1 ? `${Math.round(m * 3.28 / 10) * 10} ft` : `${mi.toFixed(mi < 10 ? 1 : 0)} mi`; };
+function nearPlan() {
+  if (!origin) return { nearby: [], path: [] };
+  const cands = allPlaces()
+    .filter(p => nearFilter === "any" || p.grp === nearFilter)
+    .filter(p => !skipVisited || !visited.has(p.vk))
+    .map(p => ({...p, dist: meters(origin, p)}))
+    .sort((a, b) => a.dist - b.dist);
+  const path = []; let at = origin; const pool = cands.slice(0, 25);
+  while (path.length < 3 && pool.length) {
+    pool.sort((a, b) => meters(at, a) - meters(at, b));
+    const next = pool[0];
+    if (meters(at, next) > 2500 && path.length) break;
+    if (path.some(q => meters(q, next) < 120)) { pool.shift(); continue; }
+    path.push({...next, leg: meters(at, next)}); at = next; pool.shift();
+  }
+  return { nearby: cands.slice(0, 8), path };
+}
+function setOrigin(o) { origin = o; activeKey = null; render(); drawMap(); }
+
 function items() {
+  if (mode === "near") {
+    const { path } = nearPlan();
+    const onPath = new Map(path.map((p, n) => [p.vk, n + 1]));
+    return allPlaces().map(p => onPath.has(p.vk)
+      ? {...p, key:"n"+p.vk, color: cssv("--accent"), label: String(onPath.get(p.vk)), order: onPath.get(p.vk)}
+      : {...p, key:"n"+p.vk, color: cssv("--extra"), label: "", dim: true});
+  }
   if (mode === "food") return foodItems().map((s, n) => ({...s, color: cssv(KINDCOLOR[s.k]), label: String(n+1)}));
   if (mode === "photo") return PHOTOS.map((p, n) => ({...p, key:"p"+n, color: cssv("--d6"), label: String(n+1)}));
   if (current === 0) return STOPS.map((s,i) => ({...s, key:"s"+i, color: cssv(`--d${s.d}`), label:"" }))
@@ -407,6 +538,7 @@ const gRoot = svg.append("g");
 const gLand = gRoot.append("g");
 const gLabels = gRoot.append("g");
 const gRoute = gRoot.append("g");
+const gNear = gRoot.append("g");
 const gPins = gRoot.append("g");
 let proj = d3.geoMercator();
 let path = d3.geoPath(proj);
@@ -416,6 +548,13 @@ const zoom = d3.zoom().scaleExtent([0.6, 14]).on("zoom", e => {
   const k = e.transform.k;
   gPins.selectAll(".pin").attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y}) scale(${1/k})`; });
   gLabels.selectAll("text").attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y}) scale(${1/k})`; });
+  gNear.selectAll("g.you").attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y}) scale(${1/k})`; });
+});
+svg.on("click", e => {
+  if (mode !== "near" || e.defaultPrevented || e.target.closest(".pin")) return;
+  const [x, y] = d3.pointer(e, gRoot.node());
+  const ll = proj.invert([x, y]);
+  setOrigin({ lat: ll[1], lng: ll[0], label: "the spot you tapped" });
 });
 svg.call(zoom);
 document.getElementById("zin").onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1.5);
@@ -437,7 +576,7 @@ function fitPoints(pts) {
   const pad = Math.max(40, Math.min(W, H) * 0.12);
   const fc = { type:"FeatureCollection", features: pts.map(p => ({ type:"Feature", geometry:{ type:"Point", coordinates:[p.lng, p.lat] } })) };
   proj = d3.geoMercator().fitExtent([[pad, pad], [W - pad, H - pad]], fc);
-  const maxScale = 260000;
+  const maxScale = mode === "near" ? 480000 : 260000;
   if (pts.length < 2 || proj.scale() > maxScale) {
     const c = pts.length < 2 ? [pts[0].lng, pts[0].lat] : proj.invert([W/2, H/2]);
     proj.scale(maxScale);
@@ -451,8 +590,9 @@ function drawMap() {
   const box = document.getElementById("map").getBoundingClientRect();
   W = box.width; H = box.height;
   const vs = items();
-  const fitSet = (mode === "plan" && current === 0) || mode !== "plan"
+  let fitSet = (mode === "plan" && current === 0) || mode !== "plan"
     ? vs.filter(p => p.lat > 40.6 && p.lat < 40.82 && p.lng < -73.94) : vs;
+  if (mode === "near" && origin) { const np = nearPlan(); fitSet = [origin, ...np.path, ...np.nearby.slice(0, 3)]; }
   fitPoints(fitSet.length ? fitSet : vs);
   svg.call(zoom.transform, d3.zoomIdentity);
 
@@ -472,7 +612,15 @@ function drawMap() {
     .attr("opacity", current === 0 ? 0.35 : 0.9)
     .attr("d", d => d3.line()(STOPS.filter(s => s.d === d).map(s => proj([s.lng, s.lat]))));
 
-  const small = mode === "plan" && current === 0;
+  const nearPath = mode === "near" ? nearPlan().path : [];
+  gNear.selectAll("path").data(mode === "near" && origin && nearPath.length ? [1] : []).join("path")
+    .attr("class", "near-route").attr("d", () => d3.line()([origin, ...nearPath].map(p => proj([p.lng, p.lat]))));
+  const you = gNear.selectAll("g.you").data(mode === "near" && origin ? [origin] : []).join(enter => {
+    const g = enter.append("g").attr("class", "you"); g.append("circle").attr("class", "ring").attr("r", 16); g.append("circle").attr("class", "core").attr("r", 7); g.append("title").text("You are here"); return g; });
+  you.each(function(d){ const [x,y] = proj([d.lng, d.lat]); this.dataset.x = x; this.dataset.y = y; })
+    .attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y})`; }).classed("pin-like", true);
+
+  const small = (mode === "plan" && current === 0);
   const r = small ? 7 : (mode === "plan" ? 13 : 11);
   const pins = gPins.selectAll("g.pin").data(vs, d => mode + d.key).join(enter => {
     const g = enter.append("g").attr("class", "pin");
@@ -487,12 +635,16 @@ function drawMap() {
     .on("click", (e, d) => {
       if (mode === "plan" && d.extra) { const el = document.querySelector(`[data-extra="${d.key.slice(1)}"]`); el && el.scrollIntoView({behavior:"smooth", block:"center"}); return; }
       if (mode === "plan" && current === 0) { select(d.d, d.key); return; }
+      if (mode === "near" && d.dim) { setOrigin({ lat: d.lat, lng: d.lng, label: d.name }); return; }
       setActive(d.key, true);
     });
-  pins.select("circle.c").attr("r", d => d.extra && mode === "plan" ? r - 2 : r).attr("fill", d => d.color);
+  pins.select("circle.c").attr("r", d => d.dim ? 5 : (d.extra && mode === "plan" ? r - 2 : r)).attr("fill", d => d.color);
+  pins.classed("dim", d => !!d.dim);
+  pins.filter(d => !d.dim).raise();
   pins.select("circle.halo").attr("r", r + 7).attr("stroke", d => d.color);
   pins.select("text").text(d => d.label);
   pins.select("title").text(d => d.name);
+  pins.classed("visited", d => visited.has(slug(d.name)));
   markActive();
 }
 
@@ -508,7 +660,7 @@ function setActive(key, scroll) {
 function wire(list) {
   list.querySelectorAll("[data-key]").forEach(el => {
     const card = el.querySelector(".card");
-    const go = e => { if (e.target.closest("a")) return; setActive(el.dataset.key, false); };
+    const go = e => { if (e.target.closest("a, label, input")) return; setActive(el.dataset.key, false); };
     card.addEventListener("click", go);
     card.addEventListener("keydown", e => { if (e.key === "Enter") go(e); });
   });
@@ -534,7 +686,7 @@ function renderPlan(head, list) {
     <li class="stop" data-key="${s.key}" style="--c:${dayColor(d.n)}">
       <span class="dot">${k+1}</span>
       <div class="card" tabindex="0">
-        <div class="meta"><span class="time">${fmt(s.t)}</span><span class="kind">${KIND[s.k]}</span></div>
+        <div class="meta"><span class="time">${fmt(s.t)}</span><span class="kind">${KIND[s.k]}</span>${checkbox(slug(s.name))}</div>
         <h3>${s.name}</h3>
         <div class="addr">${s.addr}</div>
         <p>${s.note}</p>
@@ -562,7 +714,7 @@ function renderFood(head, list) {
     return `<li class="stop" data-key="${s.key}" style="--c:var(${KINDCOLOR[s.k]})">
       <span class="dot">${n+1}</span>
       <div class="card" tabindex="0">
-        <div class="meta"><span class="time">${when}</span><span class="kind">${KIND[s.k]}</span>${info.price ? `<span class="kind">${info.price}</span>` : ""}</div>
+        <div class="meta"><span class="time">${when}</span><span class="kind">${KIND[s.k]}</span>${info.price ? `<span class="kind">${info.price}</span>` : ""}${checkbox(slug(s.name))}</div>
         <h3>${s.name}</h3>
         <div class="addr">${s.addr}</div>
         <dl class="facts">
@@ -580,13 +732,13 @@ function renderFood(head, list) {
 function renderPhoto(head, list) {
   head.innerHTML = `<div class="eyebrow">Walks & photos · ${PHOTOS.length} spots · ${WALKS.length} walks</div><h2>Where to walk and take photos</h2>
     <p>The numbered spots are on the map. The walks below link several of them into one route, and each fits into a day of the plan. Sunset in early December is around 4:30 PM, so plan skyline shots for about 4 PM.</p>
-    <div class="walks">${WALKS.map(w => `<div class="walk"><div class="meta"><span class="time">${w.day}</span><span class="kind">${w.len}</span></div><h3>${w.name}</h3><p class="route">${w.route}</p><p class="tip">${w.note}</p></div>`).join("")}</div>`;
+    <div class="walks">${WALKS.map(w => `<div class="walk"><div class="meta"><span class="time">${w.day}</span><span class="kind">${w.len}</span>${checkbox("walk-" + slug(w.name))}</div><h3>${w.name}</h3><p class="route">${w.route}</p><p class="tip">${w.note}</p></div>`).join("")}</div>`;
   list.style.setProperty("--c", "var(--d6)");
   list.innerHTML = PHOTOS.map((p, n) => `
     <li class="stop" data-key="p${n}" style="--c:var(--d6)">
       <span class="dot">${n+1}</span>
       <div class="card" tabindex="0">
-        <div class="meta"><span class="time">${p.when}</span>${p.day ? `<span class="kind">Fits Day ${p.day}</span>` : `<span class="kind">Extra</span>`}</div>
+        <div class="meta"><span class="time">${p.when}</span>${p.day ? `<span class="kind">Fits Day ${p.day}</span>` : `<span class="kind">Extra</span>`}${checkbox(slug(p.name))}</div>
         <h3>${p.name}</h3>
         <div class="addr">${p.addr}</div>
         <p>${p.note}</p>
@@ -596,16 +748,70 @@ function renderPhoto(head, list) {
   wire(list);
 }
 
+function renderNear(head, list) {
+  const opts = [`<option value="">Pick a starting point…</option>`, `<optgroup label="Stations and hubs">`,
+    ...HUBS.map((h, i) => `<option value="h${i}">${esc(h.name)}</option>`), `</optgroup><optgroup label="Places in the plan">`,
+    ...allPlaces().slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="p${esc(p.vk)}">${esc(p.name)}</option>`), `</optgroup>`].join("");
+  const chips = [["any","Anything"],["food","Food & drink"],["sight","Holiday sights"],["photo","Photo spots"]]
+    .map(([v, t]) => `<button class="chip" data-nf="${v}" aria-pressed="${nearFilter === v}">${t}</button>`).join("");
+  head.innerHTML = `<div class="eyebrow">Near me</div><h2>What's close to where you are?</h2>
+    <p>Tap the map where you are, or pick the closest station or place below. You'll get a short walking route through the nearest places you haven't checked off yet.</p>
+    <div class="nearctl">
+      <select id="nearPick" aria-label="Starting point">${opts}</select>
+      <div class="chips" role="group" aria-label="What to look for">${chips}</div>
+      <label class="chk"><input type="checkbox" id="skipV" ${skipVisited ? "checked" : ""}> Skip places we've already visited</label>
+      ${origin ? `<div class="origin">Starting from <b>${esc(origin.label)}</b>.</div>` : ""}
+    </div>`;
+  head.querySelector("#nearPick").onchange = e => {
+    const v = e.target.value; if (!v) return;
+    if (v[0] === "h") { const h = HUBS[Number(v.slice(1))]; setOrigin({ lat: h.lat, lng: h.lng, label: h.name }); }
+    else { const p = allPlaces().find(x => x.vk === v.slice(1)); p && setOrigin({ lat: p.lat, lng: p.lng, label: p.name }); }
+  };
+  head.querySelectorAll("[data-nf]").forEach(b => b.onclick = () => { nearFilter = b.dataset.nf; render(); drawMap(); });
+  head.querySelector("#skipV").onchange = e => { skipVisited = e.target.checked; render(); drawMap(); };
+  list.style.setProperty("--c", "var(--accent)");
+  if (!origin) {
+    list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">?</span><div class="card"><h3>Set where you are</h3><p>This page can't read your phone's GPS, so tap your spot on the map or choose it from the list above. The Google Maps links will still use your phone's real location for directions.</p></div></li>`;
+    return;
+  }
+  const { nearby, path } = nearPlan();
+  if (!nearby.length) { list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">✓</span><div class="card"><h3>Nothing left nearby</h3><p>You've checked off everything of this type. Try another filter, or untick "Skip places we've already visited".</p></div></li>`; return; }
+  const total = path.reduce((a, p) => a + p.leg, 0);
+  const far = nearby[0].dist > 3000;
+  const gm = path.length ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}&destination=${path[path.length-1].lat},${path[path.length-1].lng}${path.length > 1 ? `&waypoints=${path.slice(0, -1).map(p => `${p.lat},${p.lng}`).join("%7C")}` : ""}&travelmode=${far ? "transit" : "walking"}` : "";
+  const routeCard = `<li class="stop" style="--c:var(--accent)"><span class="dot">→</span><div class="card">
+      <div class="meta"><span class="time">Suggested route</span><span class="kind">${distTxt(total)} · about ${walkMin(total)} min walking</span></div>
+      <h3>${path.map(p => esc(p.name)).join(" → ")}</h3>
+      ${far ? `<p class="tip">The closest place is ${distTxt(nearby[0].dist)} away, so take the subway or a cab for the first leg.</p>` : ""}
+      <ol class="steps">${path.map(p => `<li>${esc(p.name)} <small>${distTxt(p.leg)} · ${walkMin(p.leg)} min</small></li>`).join("")}</ol>
+      <div class="links"><a class="btn" href="${gm}" target="_blank" rel="noopener">Open this route in Google Maps</a></div>
+    </div></li>`;
+  list.innerHTML = routeCard + nearby.map(p => `
+    <li class="stop" data-key="n${esc(p.vk)}" style="--c:${path.some(x => x.vk === p.vk) ? "var(--accent)" : "var(--extra)"}">
+      <span class="dot">${path.findIndex(x => x.vk === p.vk) + 1 || "·"}</span>
+      <div class="card" tabindex="0">
+        <div class="meta"><span class="time">${distTxt(p.dist)} · ${walkMin(p.dist)} min walk</span><span class="kind">${KIND[p.k] || "Place"}</span>${p.d ? `<span class="kind">Day ${p.d}</span>` : ""}${checkbox(p.vk)}</div>
+        <h3>${esc(p.name)}</h3>
+        <div class="addr">${esc(p.addr)}</div>
+        <p>${p.note}</p>
+        ${links(p)}
+      </div>
+    </li>`).join("");
+  wire(list);
+}
+
 function render() {
   const head = document.getElementById("dayhead");
   const list = document.getElementById("stops");
-  views.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String((b.dataset.view === "photos" ? "photo" : b.dataset.view) === mode)));
+  views.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(({photos:"photo"}[b.dataset.view] || b.dataset.view) === mode)));
   tabs.hidden = mode !== "plan";
   document.getElementById("planOnly").hidden = mode !== "plan";
   renderLegend();
   if (mode === "food") renderFood(head, list);
+  else if (mode === "near") renderNear(head, list);
   else if (mode === "photo") renderPhoto(head, list);
   else renderPlan(head, list);
+  refreshChecks();
 }
 
 function select(n, focusKey) {
@@ -625,7 +831,7 @@ tabs.addEventListener("click", e => { const b = e.target.closest(".tab"); if (b)
 views.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; location.hash = b.dataset.view; });
 function fromHash() {
   const h = location.hash.slice(1);
-  setMode(h === "food" ? "food" : h === "photos" ? "photo" : "plan");
+  setMode(h === "food" ? "food" : h === "photos" ? "photo" : h === "near" ? "near" : "plan");
 }
 window.addEventListener("hashchange", fromHash);
 
