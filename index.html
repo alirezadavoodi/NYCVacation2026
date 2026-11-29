@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NYC Holiday Week 2026</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,6 +80,8 @@ h1 span { color: var(--accent); }
 .bar i { display: block; height: 100%; background: var(--d2); width: 0; }
 .nearctl { display: grid; gap: 10px; margin-top: 12px; }
 .nearctl select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 14px var(--body); }
+.pasteloc { display: flex; gap: 6px; }
+.pasteloc input { flex: 1; min-width: 0; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 14px var(--body); }
 .nearctl label.chk { font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
 .origin { font-size: 13.5px; background: var(--chip); border-radius: 8px; padding: 8px 10px; }
 .links a.btn, .btn { display: inline-block; text-decoration: none; background: var(--ink); color: var(--bg) !important; border: 0; border-radius: 9px; padding: 9px 14px; font: 600 13.5px/1.2 var(--body); cursor: pointer; }
@@ -882,6 +884,8 @@ function renderNear(head, list) {
     <div class="nearctl">
       <div>${ON_GH ? `<button class="btn" id="useLoc" type="button">Use my current location</button>` : `<a class="btn" href="${GH_URL}#near" target="_blank" rel="noopener">Find what's near me with GPS</a>`}</div>
       ${geoMsg ? `<div class="origin">${esc(geoMsg)}</div>` : ""}
+      ${ON_GH && origin && origin.gps ? `<div><a class="btn" href="${CLAUDE_URL}#${locCode(origin)}">Send my location to the main page</a></div>` : ""}
+      ${!ON_GH ? `<form id="pasteLoc" class="pasteloc"><input id="pasteIn" type="text" inputmode="decimal" placeholder="Or paste a Maps link or coordinates" aria-label="Paste coordinates or a Google Maps link"><button class="chip" type="submit">Go</button></form>` : ""}
       <select id="nearPick" aria-label="Starting point">${opts}</select>
       <div class="chips" role="group" aria-label="What to look for">${chips}</div>
       <label class="chk"><input type="checkbox" id="skipV" ${skipVisited ? "checked" : ""}> Skip places we've already visited</label>
@@ -893,10 +897,17 @@ function renderNear(head, list) {
     geoMsg = "Finding you…"; render();
     try {
       navigator.geolocation.getCurrentPosition(
-        pos => { geoMsg = ""; setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: "your current location" }); document.querySelector(".mapbox").scrollIntoView({ behavior: "smooth", block: "start" }); },
+        pos => { geoMsg = ""; setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: "your current location", gps: true }); document.querySelector(".mapbox").scrollIntoView({ behavior: "smooth", block: "start" }); },
         err => { if (err && err.code === 1) { geoMsg = "Location permission was declined. Tap the map or pick a nearby place instead."; render(); } else fail(); },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
     } catch (e) { fail(); }
+  };
+  const pf = head.querySelector("#pasteLoc");
+  if (pf) pf.onsubmit = e => {
+    e.preventDefault();
+    const ll = parseLatLng(head.querySelector("#pasteIn").value);
+    if (ll) { geoMsg = ""; setOrigin({ ...ll, label: "the location you pasted" }); }
+    else { geoMsg = "I couldn't read a location there. Paste something like 40.7580, -73.9855 or a Google Maps link."; render(); }
   };
   head.querySelector("#nearPick").onchange = e => {
     const v = e.target.value; if (!v) return;
@@ -965,8 +976,28 @@ function setMode(m) {
 }
 tabs.addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) select(Number(b.dataset.day)); });
 views.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; location.hash = b.dataset.view; });
+// Location hand-off: the GitHub copy links back here with #loc-<lat>-<lng> in microdegrees, "n" for negative
+function locCode(o) {
+  const e = v => (v < 0 ? "n" : "") + Math.round(Math.abs(v) * 1e6);
+  return `loc-${e(o.lat)}-${e(o.lng)}`;
+}
+function parseLatLng(t) {
+  t = String(t || "");
+  const m = t.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || t.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
 function fromHash() {
   const h = location.hash.slice(1);
+  const lm = h.match(/^loc-(n?)(\d{1,9})-(n?)(\d{1,9})$/);
+  if (lm) {
+    const lat = (lm[1] ? -1 : 1) * Number(lm[2]) / 1e6, lng = (lm[3] ? -1 : 1) * Number(lm[4]) / 1e6;
+    try { history.replaceState(null, "", "#near"); } catch (e) {}
+    mode = "near"; geoMsg = "";
+    setOrigin({ lat, lng, label: "your GPS location" });
+    return;
+  }
   setMode(h === "food" ? "food" : h === "photos" ? "photo" : h === "near" ? "near" : "plan");
 }
 window.addEventListener("hashchange", fromHash);
