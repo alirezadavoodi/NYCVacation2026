@@ -128,6 +128,22 @@ dl.facts dd { margin: 0; }
 .walk h3 { font-family: var(--display); font-size: 16px; margin: 3px 0 4px; }
 .walk .route { margin: 0; font-size: 13.5px; }
 .walk .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.askfab { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20; background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 13px 18px; font: 700 14.5px/1 var(--body); box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; }
+.askpanel { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 21; width: min(400px, calc(100vw - 32px)); max-height: min(70vh, 620px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px rgba(0,0,0,.28); overflow: hidden; }
+.askpanel header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); font-family: var(--display); font-size: 16px; }
+.askpanel .x { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.asklog { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
+.msg { max-width: 92%; padding: 9px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.me { align-self: flex-end; background: var(--ink); color: var(--bg); border-bottom-right-radius: 4px; }
+.msg.bot { align-self: flex-start; background: var(--chip); color: var(--ink); border-bottom-left-radius: 4px; }
+.msg ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; white-space: normal; }
+.msg .chip, .hits .chip { padding: 3px 9px; font-size: 12px; }
+.hits, .sugg { display: flex; flex-wrap: wrap; gap: 6px; }
+.askform { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.askform input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 500 15px var(--body); }
+.btn.ghost { background: var(--chip); color: var(--ink) !important; }
+.asknote { font-size: 11.5px; color: var(--muted); padding: 0 14px 10px; }
+.wrap { padding-bottom: 90px; }
 section.extra, section.book, section.how { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
 section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 0 0 8px; }
 .book ul, .how ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -208,6 +224,26 @@ section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; m
   </section>
 
   </div>
+
+  <button id="askFab" class="askfab" aria-expanded="false" aria-controls="askPanel">Ask about the trip</button>
+  <section id="askPanel" class="askpanel" hidden aria-label="Ask about the trip">
+    <header><b>Ask about the trip</b><button id="askClose" class="x" aria-label="Close">×</button></header>
+    <div id="askLog" class="asklog" aria-live="polite">
+      <div class="msg bot">Ask me anything about the plan, like when we're doing something or where to eat.</div>
+      <div class="sugg">
+        <button class="chip" data-q="Do we have a pizza place in the plan?">Any pizza?</button>
+        <button class="chip" data-q="When are we going to the Statue of Liberty?">Statue of Liberty?</button>
+        <button class="chip" data-q="What are we doing on Saturday?">Saturday plan</button>
+        <button class="chip" data-q="Where can we get coffee?">Coffee</button>
+      </div>
+    </div>
+    <form id="askForm" class="askform">
+      <input id="askInput" type="text" placeholder="Type a question…" autocomplete="off" aria-label="Your question">
+      <button class="btn" type="submit">Ask</button>
+      <button class="btn ghost" id="askStop" type="button" hidden>Stop</button>
+    </form>
+    <div id="askNote" class="asknote"></div>
+  </section>
 
   <p class="sources">Dates and times come from December 2026 holiday guides published in Nov 2026: <a href="https://www.fox5ny.com/news/christmas-will-be-here-30-days-heres-your-nyc-holiday-bucket-list-year">FOX 5 NY</a>, <a href="https://roamrecs.com/guide/best-christmas-lights-holiday-displays-nyc">RoamRecs lights</a>, <a href="https://roamrecs.com/guide/best-christmas-bars-holiday-pop-ups-nyc">RoamRecs bars</a>, <a href="https://www.timeout.com/newyork/things-to-do/best-christmas-things-to-do-in-nyc">Time Out</a>, <a href="https://mychristmasinnewyork.com/saks-fifth-avenue-light-show/">My Christmas in New York</a>, <a href="https://www.beergarageny.com/christmas-bars-in-nyc/">Beer Garage</a> and <a href="https://secretnyc.co/rockefeller-center-christmas-tree-2026-details/">Secret NYC</a>. Some guides disagree on exact hours, so check a venue's own site the day before. YouTube links sort by newest upload so you see this season's videos first. Instagram hashtag pages may ask you to sign in.</p>
 </div>
@@ -850,6 +886,180 @@ window.addEventListener("hashchange", fromHash);
 
 try { const v = localStorage.getItem("nycday"); if (v !== null) current = Number(v); } catch (e) {}
 fromHash();
+
+// ---------- Ask about the trip (Claude on claude.ai; built-in search everywhere else)
+const askFab = document.getElementById("askFab"), askPanel = document.getElementById("askPanel");
+const askLog = document.getElementById("askLog"), askForm = document.getElementById("askForm"), askInput = document.getElementById("askInput");
+const askNote = document.getElementById("askNote"), askStop = document.getElementById("askStop");
+let askSample = null, askTurns = [], askCtl = null, askBusy = false;
+askNote.textContent = "Answers come from the plan on this page.";
+(async () => {
+  try { askSample = window.claude && window.claude.use ? await window.claude.use("sample") : null; } catch (e) { askSample = null; }
+  if (askSample) askNote.textContent = "Answers by Claude, using your Claude account. Your first question asks permission.";
+})();
+askFab.onclick = () => { askPanel.hidden = !askPanel.hidden; askFab.setAttribute("aria-expanded", String(!askPanel.hidden)); if (!askPanel.hidden) askInput.focus(); };
+document.getElementById("askClose").onclick = () => { askPanel.hidden = true; askFab.setAttribute("aria-expanded", "false"); };
+askPanel.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { askInput.value = b.dataset.q; ask(); });
+askForm.addEventListener("submit", e => { e.preventDefault(); ask(); });
+askStop.onclick = () => askCtl && askCtl.abort();
+
+function tripContext() {
+  const line = s => [s.name, s.addr, s.note, s.tip].filter(Boolean).join(" | ");
+  const out = ["TRIP: NYC holiday week, Tue Dec 1 to Sun Dec 6, 2026. Home base: Tenafly, NJ (bus to Port Authority or drive to the GWB and take the A train)."];
+  DAYS.forEach(d => {
+    out.push(`\nDAY ${d.n} (${d.date}): ${d.title}. ${d.blurb} Note: ${d.warn}`);
+    STOPS.filter(s => s.d === d.n).forEach(s => {
+      const f = FOODINFO[s.name];
+      out.push(`- ${fmt(s.t)} [${KIND[s.k]}] ${line(s)}${f ? ` | price ${f.price} | booking: ${f.book}` : ""}${visited.has(slug(s.name)) ? " | ALREADY VISITED" : ""}`);
+    });
+  });
+  out.push("\nEXTRAS (not scheduled, good swaps):");
+  EXTRAS.forEach(s => { const f = FOODINFO[s.name]; out.push(`- [${KIND[s.k]}] ${line(s)}${f ? ` | price ${f.price} | booking: ${f.book}` : ""}`); });
+  out.push("\nPHOTO SPOTS:");
+  PHOTOS.forEach(p => out.push(`- ${p.name} | ${p.addr} | best: ${p.when} | ${p.day ? "fits Day " + p.day : "extra"} | ${p.note}`));
+  out.push("\nWALKS:");
+  WALKS.forEach(w => out.push(`- ${w.name} (${w.day}, ${w.len}): ${w.route}. ${w.note}`));
+  out.push("\nBOOK AHEAD: Macy's Santaland (7 days ahead), Radio City Christmas Spectacular, The Rink at Rockefeller Center, Santa's Winter Wonderland at Pier 15, Starchild Christmas Parlor (OpenTable).");
+  return out.join("\n");
+}
+const RULES = () => `You are the trip assistant inside a family's NYC holiday itinerary page. Answer questions using the trip plan below. Today's date is ${new Date().toDateString()}.
+Rules: Answer in 1-4 short sentences or a short list, in plain text with no Markdown symbols. Always name the day, date and time when something is scheduled. If the plan doesn't include something (for example the Statue of Liberty), say so plainly, then suggest the closest option from the plan (for example the free Staten Island Ferry photo spot) and which day it fits. You may add brief general NYC knowledge, but say when something isn't in the plan, and never invent times or prices.
+
+${tripContext()}`;
+
+function bubble(role, text) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  askLog.appendChild(div);
+  askLog.scrollTop = askLog.scrollHeight;
+  return div;
+}
+
+async function ask() {
+  const q = askInput.value.trim();
+  if (!q || askBusy) return;
+  askInput.value = "";
+  bubble("me", q);
+  if (!askSample) { answerLocal(q); return; }
+  const out = bubble("bot", "Thinking…");
+  askBusy = true; askStop.hidden = false;
+  askCtl = new AbortController();
+  askTurns.push({ role: "user", content: q });
+  try {
+    const { text } = await askSample([{ role: "user", content: RULES() }, ...askTurns.slice(-8)], {
+      modelTier: "quick", cache: false, signal: askCtl.signal,
+      onText: ({ text }) => { out.textContent = text; askLog.scrollTop = askLog.scrollHeight; }
+    });
+    askTurns.push({ role: "assistant", content: text });
+    out.after(hitLinks(text));
+  } catch (e) {
+    askTurns.pop();
+    if (e && e.code === "cancelled") { out.textContent = e.text || "Stopped."; }
+    else if (e && ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed", "session_expired"].includes(e.code)) {
+      askSample = null; askNote.textContent = "Answers come from the plan on this page.";
+      out.remove(); answerLocal(q);
+    } else if (e && e.code === "rate_limited") { out.textContent = (e.text ? e.text + "\n\n" : "") + "Claude is busy right now. Try again in a minute."; }
+    else { out.textContent = (e && e.text ? e.text + "\n\n" : "") + "That answer didn't come through. Please ask again."; }
+  } finally { askBusy = false; askStop.hidden = true; }
+}
+
+// Links to places a Claude answer mentions, so a tap shows them on the map
+function hitLinks(text) {
+  const t = text.toLowerCase();
+  const hits = allPlaces().filter(p => t.includes(p.name.toLowerCase().split(/[,:(]/)[0].trim()));
+  const wrap = document.createElement("div");
+  wrap.className = "hits";
+  hits.slice(0, 6).forEach(p => wrap.appendChild(goButton(p)));
+  return wrap;
+}
+function goButton(p) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip";
+  b.textContent = "Show " + p.name;
+  b.onclick = () => showPlace(p);
+  return b;
+}
+function showPlace(p) {
+  const si = STOPS.findIndex(s => s.name === p.name);
+  if (si >= 0) select(STOPS[si].d, "s" + si);
+  else { history.replaceState(null, "", "#near"); origin = { lat: p.lat, lng: p.lng, label: p.name }; setMode("near"); }
+  if (window.innerWidth < 900) { askPanel.hidden = true; askFab.setAttribute("aria-expanded", "false"); }
+}
+
+// Built-in search for copies of the page without Claude
+const SYN = {
+  pizza:["pizza","slice"], coffee:["cafe","coffee","espresso","latte","roastery"], cafe:["cafe","coffee"],
+  drink:["bar","cocktail","beer","pub","rooftop"], bar:["bar","cocktail","pub","beer"], beer:["beer","pub","biergarten"],
+  eat:["casual eats","food","lunch","dinner","pizza","tacos","deli"], food:["casual eats","food","lunch","dinner"], restaurant:["casual eats","restaurant","lunch","dinner"],
+  lunch:["lunch","casual eats"], dinner:["dinner","casual eats","bar"], dessert:["dessert","hot chocolate","cake","pastry"],
+  statue:["statue of liberty","staten island ferry"], liberty:["statue of liberty","staten island ferry"],
+  tree:["tree"], skate:["rink","skat"], skating:["rink","skat"], lights:["lights","light show"], light:["lights","light show"],
+  rooftop:["rooftop","igloo","views"], view:["views","skyline","rooftop"], photo:["photo","views","skyline"], picture:["photo","views"],
+  rockettes:["rockettes","radio city"], show:["show","light show","rockettes"], market:["market","fair"], santa:["santa"],
+  brooklyn:["brooklyn","dumbo"], kids:["carousel","santa","train show"], free:["free"]
+};
+const STOP = new Set("a an the is are was were do does did we you i in on at to of for and or with any have has there what when where which who how can could should would will list show me our my about some this that it be go going visit see near doing plan plans planned happening schedule whats thing things get got".split(" "));
+const WEEKDAYS = { tue:1, tues:1, tuesday:1, wed:2, wednesday:2, thu:3, thur:3, thurs:3, thursday:3, fri:4, friday:4, sat:5, saturday:5, sun:6, sunday:6 };
+
+function dayFromQuery(q) {
+  let m = q.match(/\bday\s*([1-6])\b/) || q.match(/\bdec(?:ember)?\.?\s*([1-6])\b/);
+  if (m) return Number(m[1]);
+  for (const w in WEEKDAYS) if (new RegExp("\\b" + w + "\\b").test(q)) return WEEKDAYS[w];
+  const now = new Date();
+  if (now.getFullYear() === 2026 && now.getMonth() === 11) {
+    const n = now.getDate() + (/\btomorrow\b/.test(q) ? 1 : 0);
+    if (/\b(today|tonight|tomorrow)\b/.test(q) && n >= 1 && n <= 6) return n;
+  }
+  return 0;
+}
+
+function answerLocal(q0) {
+  const q = q0.toLowerCase();
+  const day = dayFromQuery(q);
+  const words = q.replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(w => w && !STOP.has(w) && !/^day$|^dec/.test(w) && !WEEKDAYS[w] && !/^\d$/.test(w));
+  const terms = new Set();
+  words.forEach(w => { terms.add(w.replace(/'s$/, "")); (SYN[w] || SYN[w.replace(/s$/, "")] || []).forEach(t => terms.add(t)); });
+  const places = allPlaces().map(p => {
+    const f = FOODINFO[p.name] || {};
+    const hay = [p.name, p.addr, p.note, p.tip, KIND[p.k], f.best, p.when].filter(Boolean).join(" ").toLowerCase();
+    let score = 0;
+    terms.forEach(t => { if (p.name.toLowerCase().includes(t)) score += 3; else if (hay.includes(t)) score += 1; });
+    return { ...p, score };
+  });
+  let hits;
+  if (day && terms.size === 0) hits = places.filter(p => p.d === day).sort((a, b) => a.t.localeCompare(b.t));
+  else {
+    hits = places.filter(p => p.score > 0 && (!day || p.d === day || p.day === day));
+    hits.sort((a, b) => b.score - a.score || (a.d || 9) - (b.d || 9));
+    if (hits.length && hits[0].score >= 3) hits = hits.filter(h => h.score >= 2);
+    hits = hits.slice(0, 6);
+  }
+  const div = document.createElement("div");
+  div.className = "msg bot";
+  if (!hits.length) {
+    div.textContent = /statue|liberty/.test(q)
+      ? "The plan doesn't include a visit to the Statue of Liberty. The closest option is the free Staten Island Ferry, a photo spot that fits Day 6 (Sun, Dec 6) at sunset."
+      : "I couldn't find that in the plan. Try words like pizza, coffee, rooftop, Day 3, Saturday or Statue of Liberty.";
+    askLog.appendChild(div); askLog.scrollTop = askLog.scrollHeight; return;
+  }
+  const intro = day && terms.size === 0 ? `Here's ${DAYS[day-1].date}:` : /statue|liberty/.test(q)
+    ? "The plan doesn't visit the Statue of Liberty itself, but this gets you close:" : `I found ${hits.length === 1 ? "this" : "these"} in the plan:`;
+  div.appendChild(document.createTextNode(intro));
+  const ul = document.createElement("ul");
+  hits.forEach(p => {
+    const li = document.createElement("li");
+    const when = p.d ? `Day ${p.d}, ${DAYS[p.d-1].date} at ${fmt(p.t)}` : p.day ? `Photo spot, fits Day ${p.day} (${p.when})` : p.grp === "photo" ? `Photo spot (${p.when})` : "Extra, not scheduled";
+    const f = FOODINFO[p.name];
+    li.textContent = `${p.name}: ${when}. ${p.addr}.${f ? ` ${f.price}, ${f.book.toLowerCase()}.` : ""}`;
+    li.appendChild(document.createTextNode(" "));
+    const b = goButton(p); b.textContent = "Show"; li.appendChild(b);
+    ul.appendChild(li);
+  });
+  div.appendChild(ul);
+  askLog.appendChild(div); askLog.scrollTop = askLog.scrollHeight;
+}
+
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawMap, 150); });
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawMap);
 </script>
