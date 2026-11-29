@@ -38,6 +38,7 @@
   --d1: #ff4f64; --d2: #3fbf82; --d3: #f2b52e; --d4: #5b9bff; --d5: #b47cf0; --d6: #2cc6c6;
   --extra: #7d8b98; --chip: #1e2b36; color-scheme: dark; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
 .wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; }
 header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; padding-block: 8px 16px; }
@@ -91,6 +92,21 @@ ol.stops::before { content: ""; position: absolute; left: 27px; top: 18px; botto
 .links a { font-size: 12.5px; font-weight: 600; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; background: var(--bg); }
 .links a:hover { border-color: var(--ink); }
 .links a.ig { }
+.views { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--chip); margin-bottom: 10px; max-width: 100%; }
+.views button { border: 0; background: transparent; color: var(--muted); font: 600 14px/1 var(--body); padding: 10px 14px; border-radius: 9px; cursor: pointer; }
+.views button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 5px 11px; font: 600 12.5px/1.2 var(--body); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+dl.facts { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 10px; margin: 8px 0 0; font-size: 13.5px; }
+dl.facts dt { color: var(--muted); font-weight: 600; }
+dl.facts dd { margin: 0; }
+.walks { display: grid; gap: 10px; margin-top: 14px; }
+.walk { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.walk h3 { font-family: var(--display); font-size: 16px; margin: 3px 0 4px; }
+.walk .route { margin: 0; font-size: 13.5px; }
+.walk .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
 section.extra, section.book, section.how { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
 section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 0 0 8px; }
 .book ul, .how ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -117,6 +133,11 @@ section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; m
     <div class="legend" id="legend"></div>
   </header>
 
+  <nav class="views" id="views" role="tablist" aria-label="Choose a view">
+    <button role="tab" data-view="plan">Day-by-day plan</button>
+    <button role="tab" data-view="food">Food &amp; drink</button>
+    <button role="tab" data-view="photos">Walks &amp; photos</button>
+  </nav>
   <nav class="tabs" id="tabs" role="tablist" aria-label="Choose a day"></nav>
 
   <div class="grid">
@@ -131,6 +152,7 @@ section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; m
     </div>
   </div>
 
+  <div id="planOnly">
   <div class="lower">
     <section class="book">
       <h2 class="s">Book these now</h2>
@@ -159,6 +181,8 @@ section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; m
     <p style="margin:0 0 12px;color:var(--muted)">These show as grey pins in the "All days" view. They are good swaps if a day runs short or a place is too crowded.</p>
     <div class="extras" id="extras"></div>
   </section>
+
+  </div>
 
   <p class="sources">Dates and times come from December 2026 holiday guides published in Nov 2026: <a href="https://www.fox5ny.com/news/christmas-will-be-here-30-days-heres-your-nyc-holiday-bucket-list-year">FOX 5 NY</a>, <a href="https://roamrecs.com/guide/best-christmas-lights-holiday-displays-nyc">RoamRecs lights</a>, <a href="https://roamrecs.com/guide/best-christmas-bars-holiday-pop-ups-nyc">RoamRecs bars</a>, <a href="https://www.timeout.com/newyork/things-to-do/best-christmas-things-to-do-in-nyc">Time Out</a>, <a href="https://mychristmasinnewyork.com/saks-fifth-avenue-light-show/">My Christmas in New York</a>, <a href="https://www.beergarageny.com/christmas-bars-in-nyc/">Beer Garage</a> and <a href="https://secretnyc.co/rockefeller-center-christmas-tree-2026-details/">Secret NYC</a>. Some guides disagree on exact hours, so check a venue's own site the day before. YouTube links sort by newest upload so you see this season's videos first. Instagram hashtag pages may ask you to sign in.</p>
 </div>
@@ -252,15 +276,87 @@ const EXTRAS = [
   { k:"cafe", name:"Hungarian Pastry Shop", addr:"1030 Amsterdam Ave, Morningside Heights", lat:40.8037, lng:-73.9637, web:"https://www.google.com/maps/search/?api=1&query=Hungarian+Pastry+Shop+1030+Amsterdam+Ave", tag:"hungarianpastryshop", note:"A dim, bookish old-world cafe across from the Cathedral of St. John the Divine." }
 ];
 
+// Price and booking notes for the food & drink list
+const FOODINFO = {
+  "Ground Central Coffee": { price:"$", book:"Walk in", best:"Morning coffee in a library-style room" },
+  "Urbanspace Vanderbilt": { price:"$–$$", book:"Walk in", best:"Quick lunch where everyone picks something different" },
+  "Miss Nellie's": { price:"$$", book:"OpenTable (21+)", best:"Evening drinks near Port Authority" },
+  "Ralph's Coffee": { price:"$$", book:"Walk in, go early", best:"A stylish Upper East Side coffee" },
+  "Lexington Candy Shop": { price:"$–$$", book:"Walk in", best:"Egg creams and burgers at a 1925 counter" },
+  "Serendipity 3": { price:"$$", book:"Waitlist on arrival", best:"Frozen hot chocolate and dessert" },
+  "Los Tacos No. 1": { price:"$", book:"Walk in (standing room)", best:"Fast, cheap, excellent tacos" },
+  "A Christmas Parlor at Starchild Rooftop": { price:"$$ (about $22 booking)", book:"OpenTable, Tue–Sat", best:"Holiday cocktails with skyline views" },
+  "Devoción Flatiron": { price:"$", book:"Walk in", best:"Coffee under a skylight and a living plant wall" },
+  "Rolf's German Restaurant": { price:"$$", book:"Bar walk-in; dining by phone", best:"Lunch under thousands of ornaments" },
+  "Caffe Reggio": { price:"$", book:"Walk in", best:"Historic 1927 espresso bar" },
+  "Joe's Pizza, Carmine St": { price:"$", book:"Walk in", best:"The classic NYC slice" },
+  "Chelsea Market and the High Line": { price:"$–$$", book:"Walk in", best:"Grazing at food stalls before a High Line walk" },
+  "Juliana's Pizza": { price:"$$", book:"Walk in, expect a line", best:"Coal-oven pizza under the Brooklyn Bridge" },
+  "Brooklyn Roasting Company": { price:"$", book:"Walk in", best:"Warehouse roastery in DUMBO" },
+  "Skinflints": { price:"$–$$", book:"Walk in", best:"Local Christmas-decorated pub after Dyker Heights" },
+  "Koreatown, W 32nd St": { price:"$", book:"Walk in", best:"Korean dessert cafes and bakeries" },
+  "Katz's Delicatessen": { price:"$$", book:"Walk in, keep your ticket", best:"Hand-cut pastrami since 1888" },
+  "Loreley Beer Garden Winter Wonderland": { price:"$$", book:"Tock, or walk in", best:"Spiked hot chocolate in a heated garden" },
+  "Jingle Jangle at The Dead Rabbit": { price:"$$", book:"Reserve before 6 PM; walk-ins after", best:"A three-floor Irish pub decked for Christmas" },
+  "Miracle on 9th Street": { price:"$$", book:"Its own Resy page", best:"The original Christmas pop-up bar" },
+  "Lillie's Victorian Establishment": { price:"$$", book:"SevenRooms", best:"Victorian rooms full of ornaments" },
+  "Pete's Tavern": { price:"$$", book:"Resy; walk-in areas have no minimum", best:"An old tavern with red Christmas lights" },
+  "230 Fifth Rooftop igloos": { price:"$$", book:"Walk in; lines on weekends", best:"Igloos with Empire State Building views" },
+  "Ophelia Lounge": { price:"$$$", book:"Reservations recommended", best:"Art Deco penthouse snow globe" },
+  "Magic Hour Icebar, Moxy Times Square": { price:"$$", book:"Venue booking page", best:"Rooftop Icebar in Midtown" },
+  "Mariah Carey's Holiday Bar": { price:"$$ (tickets from about $25)", book:"Bucket Listers tickets", best:"Fan-favorite Christmas photo bar" },
+  "Santa's Secret": { price:"$$$ (tickets from $75)", book:"Tickets online, 18+", best:"Speakeasy with a live band" },
+  "Snowday at Sunday in Brooklyn": { price:"$$", book:"Reservations strongly encouraged", best:"Cozy holiday dinner in Williamsburg" },
+  "Felix Roasting Co.": { price:"$$", book:"Walk in", best:"Showy signature lattes in a bold room" },
+  "Hungarian Pastry Shop": { price:"$", book:"Walk in", best:"Old-world cafe with pastries" }
+};
+
+const PHOTOS = [
+  { name:"Rockefeller Channel Gardens angels", addr:"Fifth Ave between 49th and 50th Sts", lat:40.7586, lng:-73.9780, when:"After dark", day:3, tag:"rockefellercenter", note:"Stand at the Fifth Ave end for the trumpeting angels leading straight to the tree. Turn around for the Saks light show." },
+  { name:"Sixth Avenue giant ornaments", addr:"1251 Sixth Ave (at W 50th St)", lat:40.7593, lng:-73.9814, when:"Evening", day:3, tag:"giantornaments", note:"The oversized red ornaments by the fountain are the classic holiday selfie. Go after 9 PM for fewer people." },
+  { name:"Top of the Rock at sunset", addr:"30 Rockefeller Plaza", lat:40.7593, lng:-73.9794, when:"Sunset (around 4:30 PM)", day:3, tag:"topoftherock", note:"This is the only big viewpoint with the Empire State Building in your shot. It is ticketed, so book a sunset slot." },
+  { name:"Grand Central Main Concourse", addr:"89 E 42nd St (from the west balcony)", lat:40.7527, lng:-73.9772, when:"Late morning", day:1, tag:"grandcentralterminal", note:"Shoot from the balcony stairs for the clock, the star ceiling and the light from the tall windows." },
+  { name:"Tudor City Bridge", addr:"Tudor City Pl over E 42nd St", lat:40.7490, lng:-73.9712, when:"Late afternoon", day:1, tag:"tudorcity", note:"A quiet overpass that looks straight down 42nd Street toward the Chrysler Building." },
+  { name:"Gapstow Bridge", addr:"Central Park, near 62nd St and Fifth Ave", lat:40.7663, lng:-73.9740, when:"Morning or golden hour", day:2, tag:"gapstowbridge", note:"A stone bridge over the pond with the Plaza Hotel and Midtown towers behind it." },
+  { name:"The Mall and Literary Walk", addr:"Central Park, 66th to 72nd Sts", lat:40.7713, lng:-73.9724, when:"Morning", day:2, tag:"literarywalk", note:"A long elm-lined promenade. The bare winter branches make a striking arch." },
+  { name:"Bethesda Terrace and Fountain", addr:"Central Park at 72nd St", lat:40.7740, lng:-73.9708, when:"Any time", day:2, tag:"bethesdaterrace", note:"Photograph the tiled arcade ceiling underneath, then the angel fountain and lake from the stairs." },
+  { name:"Bow Bridge", addr:"Central Park, the Lake near 74th St", lat:40.7756, lng:-73.9718, when:"Morning", day:2, tag:"bowbridge", note:"Central Park's most photographed bridge, with the San Remo towers behind it." },
+  { name:"Flatiron Building from Madison Square Park", addr:"Fifth Ave and Broadway at 23rd St", lat:40.7411, lng:-73.9897, when:"Morning", day:4, tag:"flatironbuilding", note:"Shoot from the park's southwest corner, with the Madison Square tree in the foreground." },
+  { name:"Washington Square Arch", addr:"Washington Square Park", lat:40.7312, lng:-73.9971, when:"Afternoon", day:4, tag:"washingtonsquarepark", note:"Frame the arch from the fountain, or look up Fifth Ave through it toward the Empire State Building." },
+  { name:"West Village side streets", addr:"Bedford, Grove, Commerce and Perry Sts", lat:40.7325, lng:-74.0045, when:"Afternoon", day:4, tag:"westvillage", note:"Brownstones with wreaths on the stoops, the Friends building at Bedford and Grove, and the crooked Commerce St." },
+  { name:"Little Island", addr:"Pier 55, Hudson River Park at W 13th St", lat:40.7420, lng:-74.0103, when:"Sunset", day:4, tag:"littleisland", note:"A park on tulip-shaped columns over the river, with sunset over New Jersey. It is free." },
+  { name:"High Line at 30th St and the Vessel", addr:"High Line, W 30th St and Tenth Ave", lat:40.7529, lng:-74.0023, when:"Blue hour", day:4, tag:"thehighline", note:"The High Line's curve around the rail yards, with the Hudson Yards lights coming on." },
+  { name:"Brooklyn Bridge walkway", addr:"Enter at City Hall Park, Manhattan", lat:40.7061, lng:-73.9969, when:"Morning", day:5, tag:"brooklynbridge", note:"Stop at the first stone tower for the cables framing the skyline. Go before 10 AM to beat the crowds." },
+  { name:"Washington St, DUMBO", addr:"Washington St and Water St, Brooklyn", lat:40.7033, lng:-73.9895, when:"Morning", day:5, tag:"dumbo", note:"The famous view of the Manhattan Bridge with the Empire State Building framed under the arch." },
+  { name:"Pebble Beach and Jane's Carousel", addr:"Brooklyn Bridge Park, DUMBO", lat:40.7037, lng:-73.9917, when:"Midday", day:5, tag:"pebblebeach", note:"Both bridges and the Lower Manhattan skyline from the waterfront." },
+  { name:"Brooklyn Heights Promenade", addr:"Montague St at the Promenade", lat:40.6960, lng:-73.9978, when:"Afternoon", day:5, tag:"brooklynheightspromenade", note:"A quiet esplanade over the harbor with the full Lower Manhattan skyline. It is a 15-minute walk from DUMBO." },
+  { name:"Dyker Heights at dusk", addr:"84th St and 11th Ave, Brooklyn", lat:40.6215, lng:-74.0150, when:"5–6 PM", day:5, tag:"dykerheights", note:"Shoot from across the street for whole houses in frame. Blue hour gives the best colors." },
+  { name:"Stone Street lights", addr:"Stone St, Financial District", lat:40.7042, lng:-74.0103, when:"Evening", day:6, tag:"stonestreet", note:"A cobblestone lane under strings of holiday lights, around the corner from The Dead Rabbit." },
+  { name:"Pier 17 and the Seaport cobblestones", addr:"89 South St, Seaport", lat:40.7059, lng:-74.0018, when:"Late afternoon", day:6, tag:"southstreetseaport", note:"Old ships, cobblestones and a close-up view of the Brooklyn Bridge." },
+  { name:"Staten Island Ferry", addr:"Whitehall Terminal, 4 South St", lat:40.7013, lng:-74.0132, when:"Sunset", day:6, tag:"statenislandferry", note:"A free 25-minute ride past the Statue of Liberty. Stand on the right side going out." },
+  { name:"Gantry Plaza State Park", addr:"4-09 47th Rd, Long Island City", lat:40.7454, lng:-73.9584, when:"Sunset", day:0, tag:"gantryplaza", note:"The Midtown skyline and the UN across the East River. It is one stop from Grand Central on the 7 train." }
+];
+
+const WALKS = [
+  { name:"Fifth Avenue window walk", day:"Day 2 or 3", len:"About 1 mile · 45 min", route:"Bergdorf Goodman (58th) → The Plaza → Fifth Ave south → Saks and the Rockefeller tree (49th–50th) → Sixth Ave ornaments", note:"Do it after dark, when the windows and the Saks show are lit." },
+  { name:"Central Park south loop", day:"Day 2", len:"About 2 miles · 1.5 hr", route:"Grand Army Plaza → Gapstow Bridge → Wollman Rink → The Mall → Bethesda Terrace → Bow Bridge", note:"Go in the morning for the best light, then exit on the east side for the Met." },
+  { name:"Village wander", day:"Day 4", len:"About 1.5 miles · 1 hr", route:"Washington Square Arch → MacDougal St (Caffe Reggio) → Bleecker St → Carmine St (Joe's) → Bedford and Grove Sts → Perry St", note:"Look for wreaths on the brownstone stoops." },
+  { name:"High Line to Hudson Yards", day:"Day 4", len:"About 1.5 miles · 1 hr", route:"Chelsea Market → High Line at 14th St → north to 30th St → Hudson Yards lights", note:"Start at dusk so the lights come on as you arrive." },
+  { name:"Bridge, DUMBO and the Promenade", day:"Day 5", len:"About 2.5 miles · 2 hr", route:"City Hall Park → Brooklyn Bridge → Washington St → Pebble Beach → Jane's Carousel → Brooklyn Heights Promenade", note:"This is the best skyline walk in the city." },
+  { name:"Seaport and Stone Street", day:"Day 6", len:"About 1 mile · 45 min", route:"Pier 17 → Fulton St tree → Pier 15 → Stone St lights → The Dead Rabbit", note:"End on Stone Street just after dark." }
+];
+
 const TENAFLY = { lat: 40.9254, lng: -73.9629 };
 const KIND = { event:"Holiday event", sight:"Sight", cafe:"Cafe", food:"Casual eats", bar:"Bar", rooftop:"Rooftop", show:"Show" };
+const FOODKINDS = ["cafe","food","bar","rooftop"];
+const KINDCOLOR = { cafe:"--d3", food:"--d1", bar:"--d5", rooftop:"--d4" };
 const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const dayColor = n => `var(--d${n})`;
 
-function links(s) {
+function links(s, q2) {
   const q = encodeURIComponent(`${s.name} ${s.addr}`);
   const yq = encodeURIComponent(`${s.name} NYC December 2026`);
-  const iq = encodeURIComponent(`${s.name} New York Christmas`);
+  const iq = encodeURIComponent(q2 || `${s.name} New York Christmas`);
   const out = [];
   if (s.web) out.push(`<a href="${s.web}" target="_blank" rel="noopener">Website</a>`);
   out.push(`<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Directions</a>`);
@@ -271,16 +367,39 @@ function links(s) {
 }
 const fmt = t => { const [h,m] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; return `${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${ap}`; };
 
-// ---------- legend + tabs
-document.getElementById("legend").innerHTML = DAYS.map(d => `<span><i style="background:${dayColor(d.n)}"></i>Day ${d.n}</span>`).join("") + `<span><i style="background:var(--extra)"></i>Extra</span>`;
+// ---------- views, legend, tabs
+let mode = "plan", current = 1, activeKey = null, foodFilter = "all", W = 0, H = 0;
+const views = document.getElementById("views");
 const tabs = document.getElementById("tabs");
+const legend = document.getElementById("legend");
 tabs.innerHTML = `<button class="tab" role="tab" data-day="0" id="tab-0"><span class="b" style="--c:var(--ink)">★</span>All days</button>` +
   DAYS.map(d => `<button class="tab" role="tab" data-day="${d.n}" id="tab-${d.n}"><span class="b" style="--c:${dayColor(d.n)}">${d.n}</span>${d.date}</button>`).join("");
+
+function renderLegend() {
+  if (mode === "food") legend.innerHTML = FOODKINDS.map(k => `<span><i style="background:var(${KINDCOLOR[k]})"></i>${KIND[k]}</span>`).join("");
+  else if (mode === "photo") legend.innerHTML = `<span><i style="background:var(--d6)"></i>Photo spot</span>`;
+  else legend.innerHTML = DAYS.map(d => `<span><i style="background:${dayColor(d.n)}"></i>Day ${d.n}</span>`).join("") + `<span><i style="background:var(--extra)"></i>Extra</span>`;
+}
 
 // ---------- extras
 document.getElementById("extras").innerHTML = EXTRAS.map((s,i) => `
   <div class="card" data-extra="${i}"><div class="meta"><span class="kind">${KIND[s.k]}</span></div>
   <h3>${s.name}</h3><div class="addr">${s.addr}</div><p>${s.note}</p>${links(s)}</div>`).join("");
+
+// ---------- the map's item list for the current view
+function foodItems() {
+  const a = STOPS.map((s,i) => ({...s, key:"s"+i})).filter(s => FOODKINDS.includes(s.k));
+  const b = EXTRAS.map((s,j) => ({...s, key:"e"+j, extra:true})).filter(s => FOODKINDS.includes(s.k));
+  return a.concat(b).filter(s => foodFilter === "all" || s.k === foodFilter);
+}
+function items() {
+  if (mode === "food") return foodItems().map((s, n) => ({...s, color: cssv(KINDCOLOR[s.k]), label: String(n+1)}));
+  if (mode === "photo") return PHOTOS.map((p, n) => ({...p, key:"p"+n, color: cssv("--d6"), label: String(n+1)}));
+  if (current === 0) return STOPS.map((s,i) => ({...s, key:"s"+i, color: cssv(`--d${s.d}`), label:"" }))
+    .concat(EXTRAS.map((s,j) => ({...s, key:"e"+j, extra:true, color: cssv("--extra"), label:"" })));
+  return STOPS.map((s,i) => ({...s, key:"s"+i})).filter(s => s.d === current)
+    .map((s, n) => ({...s, color: cssv(`--d${s.d}`), label: String(n+1)}));
+}
 
 // ---------- map
 const svg = d3.select("#map");
@@ -291,7 +410,6 @@ const gRoute = gRoot.append("g");
 const gPins = gRoot.append("g");
 let proj = d3.geoMercator();
 let path = d3.geoPath(proj);
-let current = 0, activeIdx = null, W = 0, H = 0;
 
 const zoom = d3.zoom().scaleExtent([0.6, 14]).on("zoom", e => {
   gRoot.attr("transform", e.transform);
@@ -315,11 +433,6 @@ const LABELS = [
   { t:"Tenafly (home base)", lat:40.9254, lng:-73.9629, c:"water-label" }
 ];
 
-function visibleStops() {
-  if (current === 0) return STOPS.map((s,i) => ({...s, i})).concat(EXTRAS.map((s,j) => ({...s, extra:true, j})));
-  return STOPS.map((s,i) => ({...s, i})).filter(s => s.d === current);
-}
-
 function fitPoints(pts) {
   const pad = Math.max(40, Math.min(W, H) * 0.12);
   const fc = { type:"FeatureCollection", features: pts.map(p => ({ type:"Feature", geometry:{ type:"Point", coordinates:[p.lng, p.lat] } })) };
@@ -337,8 +450,10 @@ function fitPoints(pts) {
 function drawMap() {
   const box = document.getElementById("map").getBoundingClientRect();
   W = box.width; H = box.height;
-  const pts = current === 0 ? STOPS.concat(EXTRAS).filter(p => p.lat > 40.6 && p.lat < 40.82 && p.lng < -73.94) : visibleStops();
-  fitPoints(pts);
+  const vs = items();
+  const fitSet = (mode === "plan" && current === 0) || mode !== "plan"
+    ? vs.filter(p => p.lat > 40.6 && p.lat < 40.82 && p.lng < -73.94) : vs;
+  fitPoints(fitSet.length ? fitSet : vs);
   svg.call(zoom.transform, d3.zoomIdentity);
 
   gLand.selectAll("path").data(GEO.features).join("path")
@@ -350,17 +465,16 @@ function drawMap() {
     .attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y})`; })
     .attr("text-anchor", "middle");
 
-  const vs = visibleStops();
-  // route lines per day
-  const days = current === 0 ? DAYS.map(d => d.n) : [current];
+  const days = mode !== "plan" ? [] : current === 0 ? DAYS.map(d => d.n) : [current];
   gRoute.selectAll("path").data(days).join("path")
     .attr("class", "route")
     .attr("stroke", d => cssv(`--d${d}`))
     .attr("opacity", current === 0 ? 0.35 : 0.9)
     .attr("d", d => d3.line()(STOPS.filter(s => s.d === d).map(s => proj([s.lng, s.lat]))));
 
-  const r = current === 0 ? 7 : 13;
-  const pins = gPins.selectAll("g.pin").data(vs, d => d.extra ? "e"+d.j : "s"+d.i).join(enter => {
+  const small = mode === "plan" && current === 0;
+  const r = small ? 7 : (mode === "plan" ? 13 : 11);
+  const pins = gPins.selectAll("g.pin").data(vs, d => mode + d.key).join(enter => {
     const g = enter.append("g").attr("class", "pin");
     g.append("circle").attr("class", "halo");
     g.append("circle").attr("class", "c");
@@ -370,29 +484,38 @@ function drawMap() {
   });
   pins.each(function(d){ const [x,y] = proj([d.lng, d.lat]); this.dataset.x = x; this.dataset.y = y; })
     .attr("transform", function(){ return `translate(${this.dataset.x},${this.dataset.y})`; })
-    .on("click", (e, d) => { if (d.extra) { const el = document.querySelector(`[data-extra="${d.j}"]`); el && el.scrollIntoView({behavior:"smooth", block:"center"}); return; } if (current === 0) { select(d.d, d.i); } else setActive(d.i, true); });
-  pins.select("circle.c").attr("r", d => d.extra ? r - 2 : r).attr("fill", d => d.extra ? cssv("--extra") : cssv(`--d${d.d}`));
-  pins.select("circle.halo").attr("r", r + 7).attr("stroke", d => d.extra ? cssv("--extra") : cssv(`--d${d.d}`));
-  pins.select("text").text(d => (current === 0 || d.extra) ? "" : (STOPS.filter(s => s.d === d.d).indexOf(STOPS[d.i]) + 1));
+    .on("click", (e, d) => {
+      if (mode === "plan" && d.extra) { const el = document.querySelector(`[data-extra="${d.key.slice(1)}"]`); el && el.scrollIntoView({behavior:"smooth", block:"center"}); return; }
+      if (mode === "plan" && current === 0) { select(d.d, d.key); return; }
+      setActive(d.key, true);
+    });
+  pins.select("circle.c").attr("r", d => d.extra && mode === "plan" ? r - 2 : r).attr("fill", d => d.color);
+  pins.select("circle.halo").attr("r", r + 7).attr("stroke", d => d.color);
+  pins.select("text").text(d => d.label);
   pins.select("title").text(d => d.name);
-  pins.sort((a,b) => (a.extra ? 0 : 1) - (b.extra ? 0 : 1));
   markActive();
 }
 
 function markActive() {
-  gPins.selectAll("g.pin").classed("active", d => !d.extra && d.i === activeIdx);
+  gPins.selectAll("g.pin").classed("active", d => d.key === activeKey);
   gPins.selectAll("g.pin.active").raise();
-  document.querySelectorAll(".stop").forEach(el => el.classList.toggle("active", Number(el.dataset.i) === activeIdx));
+  document.querySelectorAll("[data-key]").forEach(el => el.classList.toggle("active", el.dataset.key === activeKey));
+}
+function setActive(key, scroll) {
+  activeKey = key; markActive();
+  if (scroll) { const el = document.querySelector(`[data-key="${key}"]`); el && el.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+}
+function wire(list) {
+  list.querySelectorAll("[data-key]").forEach(el => {
+    const card = el.querySelector(".card");
+    const go = e => { if (e.target.closest("a")) return; setActive(el.dataset.key, false); };
+    card.addEventListener("click", go);
+    card.addEventListener("keydown", e => { if (e.key === "Enter") go(e); });
+  });
 }
 
-function setActive(i, scroll) {
-  activeIdx = i; markActive();
-  if (scroll) { const el = document.querySelector(`.stop[data-i="${i}"]`); el && el.scrollIntoView({behavior:"smooth", block:"nearest"}); }
-}
-
-function renderList() {
-  const head = document.getElementById("dayhead");
-  const list = document.getElementById("stops");
+// ---------- list panels
+function renderPlan(head, list) {
   if (current === 0) {
     head.innerHTML = `<div class="eyebrow">Overview · 6 days · ${STOPS.length} stops</div><h2>Your week at a glance</h2><p>Pick a day above to see its route, timings and links. Days are grouped by neighborhood to keep travel short, and the timed shows (tree lightings, the Saks light show, the Columbus Circle stars, the Rockettes) are built in.</p>`;
     list.style.setProperty("--c", "var(--line)");
@@ -406,9 +529,9 @@ function renderList() {
   const d = DAYS[current - 1];
   head.innerHTML = `<div class="eyebrow" style="color:${dayColor(d.n)}">Day ${d.n} · ${d.date}</div><h2>${d.title}</h2><p>${d.blurb}</p>${d.warn ? `<div class="warn">${d.warn}</div>` : ""}`;
   list.style.setProperty("--c", dayColor(d.n));
-  const ss = STOPS.map((s,i) => ({...s, i})).filter(s => s.d === current);
+  const ss = STOPS.map((s,i) => ({...s, key:"s"+i})).filter(s => s.d === current);
   list.innerHTML = ss.map((s, k) => `
-    <li class="stop" data-i="${s.i}" style="--c:${dayColor(d.n)}">
+    <li class="stop" data-key="${s.key}" style="--c:${dayColor(d.n)}">
       <span class="dot">${k+1}</span>
       <div class="card" tabindex="0">
         <div class="meta"><span class="time">${fmt(s.t)}</span><span class="kind">${KIND[s.k]}</span></div>
@@ -419,26 +542,95 @@ function renderList() {
         ${links(s)}
       </div>
     </li>`).join("");
-  list.querySelectorAll(".stop").forEach(el => {
-    const card = el.querySelector(".card");
-    const go = e => { if (e.target.closest("a")) return; setActive(Number(el.dataset.i), false); };
-    card.addEventListener("click", go);
-    card.addEventListener("keydown", e => { if (e.key === "Enter") go(e); });
-  });
+  wire(list);
 }
 
-function select(n, focusIdx) {
-  current = n; activeIdx = focusIdx ?? null;
+function renderFood(head, list) {
+  const all = STOPS.filter(s => FOODKINDS.includes(s.k)).length + EXTRAS.filter(s => FOODKINDS.includes(s.k)).length;
+  const counts = k => STOPS.concat(EXTRAS).filter(s => s.k === k).length;
+  head.innerHTML = `<div class="eyebrow">Food & drink · ${all} places</div><h2>Every cafe, restaurant and bar in the plan</h2>
+    <p>Numbered places in the plan come first, in trip order, followed by the extras. Prices: $ is under $15 a person, $$ is $15–40, $$$ is more.</p>
+    <div class="chips" role="group" aria-label="Filter by type">
+      <button class="chip" data-f="all" aria-pressed="${foodFilter==='all'}">All ${all}</button>
+      ${FOODKINDS.map(k => `<button class="chip" data-f="${k}" aria-pressed="${foodFilter===k}"><i style="background:var(${KINDCOLOR[k]})"></i>${KIND[k]} ${counts(k)}</button>`).join("")}
+    </div>`;
+  head.querySelectorAll(".chip").forEach(b => b.onclick = () => { foodFilter = b.dataset.f; activeKey = null; render(); drawMap(); });
+  list.style.setProperty("--c", "var(--line)");
+  list.innerHTML = foodItems().map((s, n) => {
+    const info = FOODINFO[s.name] || {};
+    const when = s.extra ? "Extra" : `Day ${s.d} · ${DAYS[s.d-1].date.split(", ")[1]} · ${fmt(s.t)}`;
+    return `<li class="stop" data-key="${s.key}" style="--c:var(${KINDCOLOR[s.k]})">
+      <span class="dot">${n+1}</span>
+      <div class="card" tabindex="0">
+        <div class="meta"><span class="time">${when}</span><span class="kind">${KIND[s.k]}</span>${info.price ? `<span class="kind">${info.price}</span>` : ""}</div>
+        <h3>${s.name}</h3>
+        <div class="addr">${s.addr}</div>
+        <dl class="facts">
+          ${info.best ? `<dt>Best for</dt><dd>${info.best}</dd>` : ""}
+          ${info.book ? `<dt>Booking</dt><dd>${info.book}</dd>` : ""}
+        </dl>
+        <p>${s.note}</p>
+        ${links(s, `${s.name} New York`)}
+      </div>
+    </li>`;
+  }).join("");
+  wire(list);
+}
+
+function renderPhoto(head, list) {
+  head.innerHTML = `<div class="eyebrow">Walks & photos · ${PHOTOS.length} spots · ${WALKS.length} walks</div><h2>Where to walk and take photos</h2>
+    <p>The numbered spots are on the map. The walks below link several of them into one route, and each fits into a day of the plan. Sunset in early December is around 4:30 PM, so plan skyline shots for about 4 PM.</p>
+    <div class="walks">${WALKS.map(w => `<div class="walk"><div class="meta"><span class="time">${w.day}</span><span class="kind">${w.len}</span></div><h3>${w.name}</h3><p class="route">${w.route}</p><p class="tip">${w.note}</p></div>`).join("")}</div>`;
+  list.style.setProperty("--c", "var(--d6)");
+  list.innerHTML = PHOTOS.map((p, n) => `
+    <li class="stop" data-key="p${n}" style="--c:var(--d6)">
+      <span class="dot">${n+1}</span>
+      <div class="card" tabindex="0">
+        <div class="meta"><span class="time">${p.when}</span>${p.day ? `<span class="kind">Fits Day ${p.day}</span>` : `<span class="kind">Extra</span>`}</div>
+        <h3>${p.name}</h3>
+        <div class="addr">${p.addr}</div>
+        <p>${p.note}</p>
+        ${links(p, `${p.name} New York photo`)}
+      </div>
+    </li>`).join("");
+  wire(list);
+}
+
+function render() {
+  const head = document.getElementById("dayhead");
+  const list = document.getElementById("stops");
+  views.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String((b.dataset.view === "photos" ? "photo" : b.dataset.view) === mode)));
+  tabs.hidden = mode !== "plan";
+  document.getElementById("planOnly").hidden = mode !== "plan";
+  renderLegend();
+  if (mode === "food") renderFood(head, list);
+  else if (mode === "photo") renderPhoto(head, list);
+  else renderPlan(head, list);
+}
+
+function select(n, focusKey) {
+  mode = "plan"; current = n; activeKey = focusKey ?? null;
   tabs.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(Number(t.dataset.day) === n)));
   try { localStorage.setItem("nycday", String(n)); } catch (e) {}
-  renderList(); drawMap();
-  if (focusIdx != null) setActive(focusIdx, true);
+  if (location.hash && location.hash !== "#plan") history.replaceState(null, "", "#plan");
+  render(); drawMap();
+  if (focusKey != null) setActive(focusKey, true);
+}
+function setMode(m) {
+  if (m === "plan") { select(current); return; }
+  mode = m; activeKey = null;
+  render(); drawMap();
 }
 tabs.addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) select(Number(b.dataset.day)); });
+views.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; location.hash = b.dataset.view; });
+function fromHash() {
+  const h = location.hash.slice(1);
+  setMode(h === "food" ? "food" : h === "photos" ? "photo" : "plan");
+}
+window.addEventListener("hashchange", fromHash);
 
-let start = 1;
-try { const v = localStorage.getItem("nycday"); if (v !== null) start = Number(v); } catch (e) {}
-select(start);
+try { const v = localStorage.getItem("nycday"); if (v !== null) current = Number(v); } catch (e) {}
+fromHash();
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawMap, 150); });
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", drawMap);
 </script>
