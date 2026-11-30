@@ -151,6 +151,7 @@ dl.facts dd { margin: 0; }
 .proposal b { font-family: var(--display); font-size: 14.5px; }
 .proposal .row { display: flex; flex-wrap: wrap; gap: 6px; }
 .proposal.done { opacity: .7; }
+.proposal > div:not(.row) { white-space: pre-line; }
 section.extra, section.book, section.how { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
 section h2.s { font-family: var(--display); font-weight: 700; font-size: 20px; margin: 0 0 8px; }
 .book ul, .how ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
@@ -493,6 +494,21 @@ async function writeEdit(id, body) {
   if (!pdb) { try { localStorage.setItem("nycedits", JSON.stringify(Object.fromEntries(planEdits))); } catch (e) {} return true; }
   try { const ref = pdb.doc("planEdits/" + id); if (body) await ref.set(body); else await ref.delete(); return true; }
   catch (e) { syncNote("That change didn't save. You may need edit access to this page."); return false; }
+}
+async function writeEdits(list) {
+  list.forEach(([id, body]) => { if (body) planEdits.set(id, body); else planEdits.delete(id); });
+  editsChanged();
+  if (!pdb) { try { localStorage.setItem("nycedits", JSON.stringify(Object.fromEntries(planEdits))); } catch (e) {} return true; }
+  try { await Promise.all(list.map(([id, body]) => { const ref = pdb.doc("planEdits/" + id); return body ? ref.set(body) : ref.delete(); })); return true; }
+  catch (e) { syncNote("Some of those changes didn't save. You may need edit access to this page."); return false; }
+}
+function moveEdit(s, d, t) {
+  return s.added ? [s.editId, {...planEdits.get(s.editId), d: Number(d), t: pad(t)}] : [slug(s.name), { d: Number(d), t: pad(t), at: new Date().toISOString() }];
+}
+function removeEdit(s) { return s.added ? [s.editId, null] : [slug(s.name), { removed: true, at: new Date().toISOString() }]; }
+function addEdit(x) {
+  return ["add-" + slug(String(x.name || "stop")).slice(0, 50), { added: true, d: Number(x.day), t: pad(x.time), name: String(x.name).slice(0, 80), addr: String(x.address || "").slice(0, 120),
+    lat: Number(x.lat), lng: Number(x.lng), k: x.kind, note: String(x.note || "").slice(0, 400), web: String(x.website || ""), at: new Date().toISOString() }];
 }
 function findStop(name) {
   const n = String(name || "").toLowerCase().trim();
@@ -1046,7 +1062,7 @@ function tripContext() {
   return out.join("\n");
 }
 const RULES = () => `You are the trip assistant inside a family's NYC holiday itinerary page. Answer questions using the trip plan below. Today's date is ${new Date().toDateString()}.
-Rules: Answer in 1-4 short sentences or a short list, in plain text with no Markdown symbols. When the person asks to add, move, swap or remove something, or agrees to one of your suggestions, call the matching suggest_ tool (one call per change) so they can confirm with a tap, and say they can tap the button to apply it. Never claim a change is made; only their tap makes it. Use real places with accurate coordinates and a sensible time in the day's neighborhood. Always name the day, date and time when something is scheduled. If the plan doesn't include something (for example the Statue of Liberty), say so plainly, then suggest the closest option from the plan (for example the free Staten Island Ferry photo spot) and which day it fits. You may add brief general NYC knowledge, but say when something isn't in the plan, and never invent times or prices.
+Rules: Answer in 1-4 short sentences or a short list, in plain text with no Markdown symbols. When the person asks to add, move, swap or remove something, or agrees to one of your suggestions, call the matching suggest_ tool (one call per change) so they can confirm with a tap, and say they can tap the button to apply it. When they describe how a day is actually going (for example "today we're starting at 2 pm with Times Square", "we're running late", "we skipped lunch"), rearrange the plan with one suggest_rearrange call holding every change: move stops to fit the new start and order, keep walking routes sensible, keep fixed-time tickets and reservations (shows, Santaland, timed rinks) at their times unless they say otherwise, push what no longer fits to a later day where it fits or remove it, and add a new stop only if they name a place not in the plan. Never claim a change is made; only their tap makes it. Use real places with accurate coordinates and a sensible time in the day's neighborhood. Always name the day, date and time when something is scheduled. If the plan doesn't include something (for example the Statue of Liberty), say so plainly, then suggest the closest option from the plan (for example the free Staten Island Ferry photo spot) and which day it fits. You may add brief general NYC knowledge, but say when something isn't in the plan, and never invent times or prices.
 
 ${tripContext()}`;
 
@@ -1123,6 +1139,37 @@ function planTools(parent) {
         if (!(lat > 40.45 && lat < 41.0 && lng > -74.3 && lng < -73.65)) throw new Error("coordinates must be in the NYC area");
         proposal(parent, `Add ${String(x.name)} to ${dayLbl(Number(x.day))} at ${fmt(pad(x.time))}?`, `${String(x.address || "")}. ${String(x.note || "")}`, `Add to Day ${Number(x.day)}`, () => addStop(x));
         return "Proposal shown with an Add button.";
+      } },
+    { name: "suggest_rearrange", description: "Propose a set of plan changes as one rearrangement, for example re-timing a whole day around a late start and pushing leftovers to other days. Shows one Apply button for all changes; nothing changes until tapped.",
+      inputSchema: { type: "object", properties: {
+        summary: { type: "string", description: "One sentence describing the new plan" },
+        changes: { type: "array", minItems: 1, maxItems: 30, items: { type: "object", properties: {
+          action: { type: "string", enum: ["move", "remove", "add"] },
+          name: { type: "string", description: "Stop name as in the plan (for add: the new place's name)" },
+          day: { type: "integer", minimum: 1, maximum: 6 }, time: { type: "string", description: "24-hour HH:MM (move and add)" },
+          address: { type: "string" }, lat: { type: "number" }, lng: { type: "number" },
+          kind: { type: "string", enum: ["event", "sight", "cafe", "food", "bar", "rooftop", "show"] }, note: { type: "string" } },
+          required: ["action", "name"] } } },
+        required: ["summary", "changes"] },
+      execute: x => {
+        const edits = [], lines = [], seen = new Set();
+        for (const c of x.changes || []) {
+          if (c.action === "add") {
+            const lat = Number(c.lat), lng = Number(c.lng);
+            if (!okDay(c.day) || !okTime(c.time) || !(lat > 40.45 && lat < 41.0 && lng > -74.3 && lng < -73.65)) throw new Error(`add ${c.name}: needs day 1-6, HH:MM time and NYC coordinates`);
+            edits.push(addEdit({ ...c, kind: c.kind || "sight" })); lines.push(`Add ${c.name}: Day ${c.day}, ${fmt(pad(c.time))}`); continue;
+          }
+          const st = findStop(c.name); if (!st) throw new Error(`No scheduled stop matches "${c.name}"`);
+          const nm = st.name.replace(/&amp;/g, "&");
+          if (seen.has(st.name)) continue; seen.add(st.name);
+          if (c.action === "remove") { edits.push(removeEdit(st)); lines.push(`Remove ${nm}`); }
+          else {
+            if (!okDay(c.day) || !okTime(c.time)) throw new Error(`move ${c.name}: needs day 1-6 and HH:MM time`);
+            edits.push(moveEdit(st, c.day, c.time)); lines.push(`${nm}: ${st.d !== Number(c.day) ? `Day ${st.d} → Day ${c.day}, ` : ""}${fmt(st.t)} → ${fmt(pad(c.time))}`);
+          }
+        }
+        proposal(parent, String(x.summary || "Rearrange the plan?"), lines.join("\n"), `Apply ${edits.length} change${edits.length === 1 ? "" : "s"}`, () => writeEdits(edits));
+        return `Proposal shown with ${edits.length} changes and one Apply button.`;
       } },
     { name: "suggest_remove_stop", description: "Propose removing a scheduled stop from the plan, by its name as it appears in the plan. Shows a Remove button; nothing changes until tapped.",
       inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
