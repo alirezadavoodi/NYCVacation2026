@@ -104,6 +104,10 @@ ol.stops::before { content: ""; position: absolute; left: 27px; top: 18px; botto
 .stop .dot { justify-self: center; margin-top: 12px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 13px/1 var(--display); background: var(--c); border: 3px solid var(--bg); position: relative; z-index: 1; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; min-width: 0; }
 .stop.active .card { border-color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent); }
+.banner { margin: -12px -14px 10px; position: relative; border-radius: 11px 11px 0 0; overflow: hidden; background: var(--line); aspect-ratio: 12 / 5; max-width: none; }
+.banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.banner figcaption { position: absolute; right: 6px; bottom: 6px; font-size: 10.5px; line-height: 1; }
+.banner figcaption a { color: #fff; background: rgba(0,0,0,.55); padding: 3px 6px; border-radius: 6px; text-decoration: none; }
 .card .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
 .time { font: 500 12.5px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
 .kind { border-radius: 999px; padding: 1px 8px; background: var(--chip); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
@@ -434,6 +438,13 @@ function links(s, q2) {
   out.push(`<a href="https://www.youtube.com/results?search_query=${yq}&sp=CAI%253D" target="_blank" rel="noopener">YouTube (newest)</a>`);
   return `<div class="links">${out.join("")}</div>`;
 }
+// Banner photos: free-licensed images from Wikimedia Commons, stored next to the page as img/<slug>.jpg
+const IMGS = {"bergdorf-goodman-windows-and-the-plaza":["","File:Snowstorm_2020_The_Plaza_Hotel_Christmas_Decorations_(50732620368).jpg"],"bethesda-terrace-and-fountain":["","File:Bethesda_Fountain_and_the_Lake,_Central_Park,_Manhattan,_New_York.jpg"],"bloomingdale-s-windows":["","File:NYC_Bloomingdales.jpg"],"bow-bridge":["","File:Bow_Bridge_with_the_Central_Park_South_skyline,_Central_Park,_Manhattan,_New_York.jpg"],"bronx-zoo-holiday-lights":["","File:Bronx_Zoo_Asia_Gate_entrance_August_2026.jpg"],"brooklyn-bridge-walkway":["","File:Brooklyn_Bridge_pedestrian_walkway_during_snow_storm_January_2014.jpeg"],"brooklyn-heights-promenade":["","File:Brooklyn_Heights_Promenade_December_2021.jpg"],"bryant-park-winter-village-tree-lighting":["","File:Winter_Village_at_Bryant_Park_(December_2023)_03.jpg"],"caffe-reggio":["","File:Caffe_Reggio_01.jpg"],"central-park-bethesda-terrace-and-wollman-rink":["","File:Bethesda_Terrace_in_the_snow.jpg"],"central-park-holiday-lighting":["","File:Harlem_Meer_in_Central_Park_3.jpg"],"chelsea-market-and-the-high-line":["","File:Chelsea_Market_August_2024_001.jpg"],"dumbo-washington-st-and-the-archway-tree":["","File:View_of_Manhattan_Bridge_from_Washington_Street_in_DUMBO,_Brooklyn.jpg"],"dyker-heights-at-dusk":["","File:Dyker_Heights_Christmas_Lights_December_2015_(1).jpg"],"dyker-heights-christmas-lights":["","File:Dyker_Heights_Christmas_Lights.jpg"],"gantry-plaza-state-park":["","File:Gantry_Plaza_State_Park_with_NYC_Ferry.jpg"],"gapstow-bridge":["","File:Gapstow_Bridge.jpg"],"grand-central-holiday-fair-and-train-show":["","File:Grand_Central_Holiday_Fair_2014_(15201891804).jpg"],"grand-central-main-concourse":["","File:Main_Concourse_of_Grand_Central_Terminal_2009-12-27.jpg"],"greeley-square-double-decker-carousel":["Eden, Janine","File:Greeley_Square_Holidays_(53376728611).jpg"],"high-line-at-30th-st-and-the-vessel":["","File:Hudson_Yards_The_Vessel_Snowstorm_2020_(50732620808).jpg"],"holiday-under-the-stars-columbus-circle":["","File:Christmas_@_Columbus_Circle_(11654605713).jpg"],"hungarian-pastry-shop":["","File:Hungarian_Pastry_Shop.jpg"],"jane-s-carousel":["","File:Jane%27s_Carousel_2.jpg"],"joe-s-pizza-carmine-st":["","File:Joe%27s_Pizza_2022_jeh.jpg"],"juliana-s-pizza":["","File:Juliana%27s_Pizza,_19_Old_Fulton_Street,_Brooklyn_NY.jpg"],"katz-s-delicatessen":["","File:Katz%27s_Delicatessen_in_2019.jpg"],"koreatown-w-32nd-st":["Ingfbruno","File:USA-NYC-Korea_Way.JPG"],"lexington-candy-shop":["","File:Lexington_Candy_Shop.jpg"],"little-island":["","File:Little_Island_at_Pier_55,_New_York_City,_20231001_1017_0809.jpg"],"los-tacos-no-1":["","File:Los_Tacos_No._1,_Manhattan_April_2025.jpg"],"lotte-new-york-palace-courtyard-tree":["","File:New_York_Lotte_Palace_Hotel_Christmas_Tree_2023_New_York_City_(53357931234).jpg"],"macy-s-herald-square-windows-and-santaland":["Alex Liivet from","File:Macy%27s_Christmas_2015_(22677478814).jpg"],"nybg-holiday-train-show":["","File:New_York_Botanical_Garden_2024_Holiday_Train_Show_Manhattan_diorama.jpg"],"ophelia-lounge":["","File:Beekman_Panhellenic_Tower_May_2021_10.jpg"],"pebble-beach-and-jane-s-carousel":["","File:Brooklyn_Bridge_Above_Jane%27s_Carousel.jpg"],"pete-s-tavern":["ajay_suresh","File:Pete%27s_Tavern_(51708610272).jpg"],"pier-17-and-the-seaport-cobblestones":["ajay_suresh","File:Pier_17_-_South_Street_Seaport_(52301298322).jpg"],"radio-city-christmas-spectacular":["","File:Radio_City_Music_Hall_During_Christmas_Time.jpg"],"ralph-s-coffee":["","File:888_Madison_Avenue.jpg"],"rockefeller-center-tree-and-the-rink":["","File:Rockefeller_Center_Ice_Rink_filled_with_winter_skaters.jpg"],"rockefeller-center-tree-lighting-optional":["","File:Rockefeller_Center_Christmas_Tree,_2023-12-02.jpg"],"rockefeller-channel-gardens-angels":["","File:Rockefeller_Center_Christmas_Tree_2021_(51771336835).jpg"],"serendipity-3":["","File:Serendipity_3,_Upper_East_Side,_NYC_-_exteri%C3%A9r.jpg"],"shine-bright-at-hudson-yards":["","File:The_Shops_%26_Restaurants_at_Hudson_Yards_December_2021.jpg"],"sixth-avenue-giant-ornaments":["","File:Radio_City_Music_Hall_During_Christmas_Time.jpg"],"staten-island-ferry":["","File:View_of_Liberty_Island_from_Staten_Island_Ferry,_NYC,_20231002_1645_1793.jpg"],"stone-street-lights":["Gryffindor","File:Stone_Street_NYC_005.JPG"],"the-mall-and-literary-walk":["","File:The_Central_Park_Mall_in_the_snow.jpg"],"top-of-the-rock-at-sunset":["","File:Second_observation_deck,_Top_of_the_Rock,_New_York,_2007.jpg"],"tudor-city-bridge":["","File:Tudor_City_2003-2.jpg"],"walk-the-brooklyn-bridge":["","File:Brooklyn_Bridge_during_snow_storm_January_2014.jpg"],"washington-square-arch":["","File:Washington_Square_Arch_September_2022.jpg"],"washington-st-dumbo":["","File:View_of_Manhattan_Bridge_from_Washington_Street_in_DUMBO,_Brooklyn.jpg"],"west-village-side-streets":["","File:Manhattan_-_west_side_of_Bedford_Street_south_from_Commerce_Street.jpg"]};
+function banner(x) {
+  const k = slug(String(x.name).replace(/&amp;/g, "&").replace(/[&]/g, " ")), im = IMGS[k];
+  if (!im) return "";
+  return `<figure class="banner"><img src="img/${k}.jpg" alt="" loading="lazy" decoding="async" onerror="this.closest('figure').remove()"><figcaption><a href="https://commons.wikimedia.org/wiki/${encodeURI(im[1])}" target="_blank" rel="noopener">Photo${im[0] ? ": " + esc(im[0]) : ""} · Wikimedia Commons</a></figcaption></figure>`;
+}
 const fmt = t => { const [h,m] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; return `${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${ap}`; };
 
 // ---------- views, legend, tabs
@@ -592,7 +603,7 @@ function renderLegend() {
 
 // ---------- extras
 document.getElementById("extras").innerHTML = EXTRAS.map((s,i) => `
-  <div class="card" data-extra="${i}"><div class="meta"><span class="kind">${KIND[s.k]}</span>${checkbox(slug(s.name))}</div>
+  <div class="card" data-extra="${i}">${banner(s)}<div class="meta"><span class="kind">${KIND[s.k]}</span>${checkbox(slug(s.name))}</div>
   <h3>${s.name}</h3><div class="addr">${s.addr}</div><p>${s.note}</p>${links(s)}</div>`).join("");
 
 // ---------- the map's item list for the current view
@@ -822,6 +833,7 @@ function renderPlan(head, list) {
     <li class="stop" data-key="${s.key}" style="--c:${dayColor(d.n)}">
       <span class="dot">${k+1}</span>
       <div class="card" tabindex="0">
+        ${banner(s)}
         <div class="meta"><span class="time">${fmt(s.t)}</span><span class="kind">${KIND[s.k]}</span>${s.added ? `<span class="kind new">Added from chat</span>` : ""}${s.moved ? `<span class="kind new">Moved</span>` : ""}${checkbox(slug(s.name))}</div>
         <h3>${s.name}</h3>
         <div class="addr">${s.addr}</div>
@@ -855,6 +867,7 @@ function renderFood(head, list) {
     return `<li class="stop" data-key="${s.key}" style="--c:var(${KINDCOLOR[s.k]})">
       <span class="dot">${n+1}</span>
       <div class="card" tabindex="0">
+        ${banner(s)}
         <div class="meta"><span class="time">${when}</span><span class="kind">${KIND[s.k]}</span>${info.price ? `<span class="kind">${info.price}</span>` : ""}${checkbox(slug(s.name))}</div>
         <h3>${s.name}</h3>
         <div class="addr">${s.addr}</div>
@@ -879,6 +892,7 @@ function renderPhoto(head, list) {
     <li class="stop" data-key="p${n}" style="--c:var(--d6)">
       <span class="dot">${n+1}</span>
       <div class="card" tabindex="0">
+        ${banner(p)}
         <div class="meta"><span class="time">${p.when}</span>${p.day ? `<span class="kind">Fits Day ${p.day}</span>` : `<span class="kind">Extra</span>`}${checkbox(slug(p.name))}</div>
         <h3>${p.name}</h3>
         <div class="addr">${p.addr}</div>
@@ -953,6 +967,7 @@ function renderNear(head, list) {
     <li class="stop" data-key="n${esc(p.vk)}" style="--c:${path.some(x => x.vk === p.vk) ? "var(--accent)" : "var(--extra)"}">
       <span class="dot">${path.findIndex(x => x.vk === p.vk) + 1 || "·"}</span>
       <div class="card" tabindex="0">
+        ${banner(p)}
         <div class="meta"><span class="time">${distTxt(p.dist)} · ${walkMin(p.dist)} min walk</span><span class="kind">${KIND[p.k] || "Place"}</span>${p.d ? `<span class="kind">Day ${p.d}</span>` : ""}${checkbox(p.vk)}</div>
         <h3>${esc(p.name)}</h3>
         <div class="addr">${esc(p.addr)}</div>
