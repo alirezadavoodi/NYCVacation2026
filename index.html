@@ -23,6 +23,7 @@
   --d1: #c8102e; --d2: #1f7a4d; --d3: #c28a00; --d4: #1f5fbf; --d5: #7a3fb0; --d6: #0f8a8a;
   --extra: #8a96a3;
   --chip: #eef2f5;
+  --done-bg: #e3f5e1; --done-line: #9fd39a; --skip-bg: #fff6c7; --skip-line: #e6cf6a; --skip-ink: #8a6d00;
   --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -31,12 +32,12 @@
   --bg: #0e151c; --panel: #151f29; --ink: #e8eef3; --muted: #97a6b4; --line: #26343f;
   --water: #0b2233; --land: #1b2833; --land2: #16212a; --coast: #34495a; --accent: #ff5a6e;
   --d1: #ff4f64; --d2: #3fbf82; --d3: #f2b52e; --d4: #5b9bff; --d5: #b47cf0; --d6: #2cc6c6;
-  --extra: #7d8b98; --chip: #1e2b36; color-scheme: dark; } }
+  --extra: #7d8b98; --chip: #1e2b36; --done-bg: #17331f; --done-line: #2f6b3e; --skip-bg: #33301a; --skip-line: #6b5f22; --skip-ink: #e8cc5a; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0e151c; --panel: #151f29; --ink: #e8eef3; --muted: #97a6b4; --line: #26343f;
   --water: #0b2233; --land: #1b2833; --land2: #16212a; --coast: #34495a; --accent: #ff5a6e;
   --d1: #ff4f64; --d2: #3fbf82; --d3: #f2b52e; --d4: #5b9bff; --d5: #b47cf0; --d6: #2cc6c6;
-  --extra: #7d8b98; --chip: #1e2b36; color-scheme: dark; }
+  --extra: #7d8b98; --chip: #1e2b36; --done-bg: #17331f; --done-line: #2f6b3e; --skip-bg: #33301a; --skip-line: #6b5f22; --skip-ink: #e8cc5a; color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
@@ -64,16 +65,21 @@ h1 span { color: var(--accent); }
 .pin circle { stroke: var(--panel); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: pointer; }
 .pin text { fill: #fff; font: 700 11px var(--display); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .pin.active circle { stroke: var(--ink); stroke-width: 3; }
-.pin.visited { opacity: .4; }
+.pin.visited, .pin.skipped { opacity: .4; }
 .pin.dim circle.c { opacity: .55; }
 .you circle.ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .5; }
 .you circle.core { fill: var(--accent); stroke: var(--panel); stroke-width: 3; }
 .near-route { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 2 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.visit { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
+.checks { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; }
+.visit { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; }
 .visit input { width: 18px; height: 18px; accent-color: var(--d2); cursor: pointer; margin: 0; }
 .card.done h3 { text-decoration: line-through; text-decoration-color: var(--muted); text-decoration-thickness: 1.5px; }
-.card.done { opacity: .78; }
-.visit:has(input:checked) { color: var(--d2); }
+.card.done, .walk.done { background: var(--done-bg); border-color: var(--done-line); }
+.card.skipped, .walk.skipped { background: var(--skip-bg); border-color: var(--skip-line); }
+.card.skipped h3 { color: var(--muted); }
+.visit:has(input[data-visit]:checked) { color: var(--d2); }
+.visit.skip input { accent-color: var(--skip-ink); }
+.visit.skip:has(input:checked) { color: var(--skip-ink); }
 .progress { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .progress b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .bar { width: 120px; height: 6px; border-radius: 6px; background: var(--chip); overflow: hidden; }
@@ -549,21 +555,32 @@ if (location.hostname.endsWith("github.io")) {
 function removedBase(day) { return BASE_STOPS.filter(s => (planEdits.get(slug(s.name)) || {}).removed && s.d === day); }
 try { const o = JSON.parse(localStorage.getItem("nycvisited") || "{}"); for (const k in o) visited.set(k, o[k]); } catch (e) {}
 function saveLocal() { try { localStorage.setItem("nycvisited", JSON.stringify(Object.fromEntries(visited))); } catch (e) {} }
+// ---------- skipped places (stored the same way as visited: the page's database when available, else this device)
+const skipped = new Map();
+let sdb = null;
+try { const o = JSON.parse(localStorage.getItem("nycskipped") || "{}"); for (const k in o) skipped.set(k, o[k]); } catch (e) {}
+function saveSkipLocal() { try { localStorage.setItem("nycskipped", JSON.stringify(Object.fromEntries(skipped))); } catch (e) {} }
 function syncNote(t) { syncMsg = t; renderProgress(); }
 function renderProgress() {
   const n = [...visited.keys()].filter(k => ALLKEYS.has(k)).length;
+  const sk = [...skipped.keys()].filter(k => ALLKEYS.has(k) && !visited.has(k)).length;
   const pct = Math.round(n / ALLKEYS.size * 100);
-  document.getElementById("progress").innerHTML = `<span><b>${n}</b> of ${ALLKEYS.size} visited</span><span class="bar"><i style="width:${pct}%"></i></span>${syncMsg ? `<span>${esc(syncMsg)}</span>` : ""}`;
+  document.getElementById("progress").innerHTML = `<span><b>${n}</b> of ${ALLKEYS.size} visited</span>${sk ? `<span><b>${sk}</b> skipped</span>` : ""}<span class="bar"><i style="width:${pct}%"></i></span>${syncMsg ? `<span>${esc(syncMsg)}</span>` : ""}`;
 }
 function checkbox(key) {
-  return `<label class="visit"><input type="checkbox" data-visit="${key}" ${visited.has(key) ? "checked" : ""}> Visited</label>`;
+  return `<span class="checks"><label class="visit"><input type="checkbox" data-visit="${key}" ${visited.has(key) ? "checked" : ""}> Visited</label><label class="visit skip"><input type="checkbox" data-skip="${key}" ${skipped.has(key) && !visited.has(key) ? "checked" : ""}> Skip</label></span>`;
 }
 function refreshChecks() {
   document.querySelectorAll("input[data-visit]").forEach(i => {
     i.checked = visited.has(i.dataset.visit);
     const c = i.closest(".card, .walk"); c && c.classList.toggle("done", i.checked);
   });
-  gPins.selectAll("g.pin").classed("visited", d => visited.has(slug(d.name)));
+  document.querySelectorAll("input[data-skip]").forEach(i => {
+    const k = i.dataset.skip;
+    i.checked = skipped.has(k) && !visited.has(k);
+    const c = i.closest(".card, .walk"); c && c.classList.toggle("skipped", i.checked);
+  });
+  gPins.selectAll("g.pin").classed("visited", d => visited.has(slug(d.name))).classed("skipped", d => !visited.has(slug(d.name)) && skipped.has(slug(d.name)));
   renderProgress();
 }
 async function toggleVisit(key, on) {
@@ -574,12 +591,33 @@ async function toggleVisit(key, on) {
   try { const ref = vdb.doc("visits/" + key); if (on) await ref.set(body); else await ref.delete(); }
   catch (e) { syncNote("That check-off didn't save. You may need edit access to this page."); }
 }
-document.addEventListener("change", e => { const i = e.target.closest("input[data-visit]"); if (i) toggleVisit(i.dataset.visit, i.checked); });
+async function toggleSkip(key, on) {
+  const body = { skipped: true, at: new Date().toISOString() };
+  if (on) skipped.set(key, body); else skipped.delete(key);
+  refreshChecks();
+  if (mode === "near") { render(); drawMap(); }
+  if (!sdb) { saveSkipLocal(); return; }
+  try { const ref = sdb.doc("skips/" + key); if (on) await ref.set(body); else await ref.delete(); }
+  catch (e) { syncNote("That skip didn't save. You may need edit access to this page."); }
+}
+// Visited and Skip are either/or: ticking one clears the other.
+document.addEventListener("change", e => {
+  const v = e.target.closest("input[data-visit]");
+  if (v) { const k = v.dataset.visit, on = v.checked; toggleVisit(k, on); if (on && skipped.has(k)) toggleSkip(k, false); return; }
+  const s = e.target.closest("input[data-skip]");
+  if (s) { const k = s.dataset.skip, on = s.checked; toggleSkip(k, on); if (on && visited.has(k)) toggleVisit(k, false); }
+});
 (async () => {
   let db = null;
   try { db = window.claude && window.claude.use ? await window.claude.use("db") : null; } catch (e) { db = null; }
   if (!db) { syncNote("Saved on this device"); return; }
-  vdb = db; pdb = db; syncNote("Loading check-offs…");
+  vdb = db; pdb = db; sdb = db; syncNote("Loading check-offs…");
+  db.collection("skips").onSnapshot(snap => {
+    skipped.clear();
+    snap.docs.forEach(d => { if (d.exists) skipped.set(d.id, d.data()); });
+    refreshChecks();
+    if (mode === "near") { render(); drawMap(); }
+  }, () => { sdb = null; });
   db.collection("planEdits").onSnapshot(snap => {
     planEdits.clear();
     snap.docs.forEach(d => { if (d.exists) planEdits.set(d.id, d.data()); });
@@ -646,7 +684,7 @@ function nearPlan() {
   if (!origin) return { nearby: [], path: [] };
   const cands = allPlaces()
     .filter(p => nearFilter === "any" || p.grp === nearFilter)
-    .filter(p => !skipVisited || !visited.has(p.vk))
+    .filter(p => !skipVisited || (!visited.has(p.vk) && !skipped.has(p.vk)))
     .map(p => ({...p, dist: meters(origin, p)}))
     .sort((a, b) => a.dist - b.dist);
   const path = []; let at = origin; const pool = cands.slice(0, 25);
@@ -789,7 +827,7 @@ function drawMap() {
   pins.select("circle.halo").attr("r", r + 7).attr("stroke", d => d.color);
   pins.select("text").text(d => d.label);
   pins.select("title").text(d => d.name);
-  pins.classed("visited", d => visited.has(slug(d.name)));
+  pins.classed("visited", d => visited.has(slug(d.name))).classed("skipped", d => !visited.has(slug(d.name)) && skipped.has(slug(d.name)));
   markActive();
 }
 
@@ -919,7 +957,7 @@ function renderNear(head, list) {
       ${!ON_GH ? `<form id="pasteLoc" class="pasteloc"><input id="pasteIn" type="text" inputmode="decimal" placeholder="Or paste a Maps link or coordinates" aria-label="Paste coordinates or a Google Maps link"><button class="chip" type="submit">Go</button></form>` : ""}
       <select id="nearPick" aria-label="Starting point">${opts}</select>
       <div class="chips" role="group" aria-label="What to look for">${chips}</div>
-      <label class="chk"><input type="checkbox" id="skipV" ${skipVisited ? "checked" : ""}> Skip places we've already visited</label>
+      <label class="chk"><input type="checkbox" id="skipV" ${skipVisited ? "checked" : ""}> Hide places we've visited or skipped</label>
       ${origin ? `<div class="origin">Starting from <b>${esc(origin.label)}</b>.</div>` : ""}
     </div>`;
   if (ON_GH) head.querySelector("#useLoc").onclick = () => {
@@ -953,7 +991,7 @@ function renderNear(head, list) {
     return;
   }
   const { nearby, path } = nearPlan();
-  if (!nearby.length) { list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">✓</span><div class="card"><h3>Nothing left nearby</h3><p>You've checked off everything of this type. Try another filter, or untick "Skip places we've already visited".</p></div></li>`; return; }
+  if (!nearby.length) { list.innerHTML = `<li class="stop"><span class="dot" style="--c:var(--accent)">✓</span><div class="card"><h3>Nothing left nearby</h3><p>You've checked off everything of this type. Try another filter, or untick "Hide places we've visited or skipped".</p></div></li>`; return; }
   const total = path.reduce((a, p) => a + p.leg, 0);
   const far = nearby[0].dist > 3000;
   const gm = path.length ? `https://www.google.com/maps/dir/?api=1&origin=${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}&destination=${path[path.length-1].lat},${path[path.length-1].lng}${path.length > 1 ? `&waypoints=${path.slice(0, -1).map(p => `${p.lat},${p.lng}`).join("%7C")}` : ""}&travelmode=${far ? "transit" : "walking"}` : "";
@@ -1108,7 +1146,7 @@ function tripContext() {
     out.push(`\nDAY ${d.n} (${d.date}): ${d.title}. ${d.blurb} Note: ${d.warn}`);
     STOPS.filter(s => s.d === d.n).forEach(s => {
       const f = FOODINFO[s.name];
-      out.push(`- ${fmt(s.t)} [${KIND[s.k]}] ${line(s)}${f ? ` | price ${f.price} | booking: ${f.book}` : ""}${visited.has(slug(s.name)) ? " | ALREADY VISITED" : ""}`);
+      out.push(`- ${fmt(s.t)} [${KIND[s.k]}] ${line(s)}${f ? ` | price ${f.price} | booking: ${f.book}` : ""}${visited.has(slug(s.name)) ? " | ALREADY VISITED" : skipped.has(slug(s.name)) ? " | SKIPPING" : ""}`);
     });
   });
   out.push("\nEXTRAS (not scheduled, good swaps):");
